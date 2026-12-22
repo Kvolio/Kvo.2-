@@ -134,6 +134,7 @@ export function spareLinks() {
 const cache = [null, null, null];
 const PART_ORDER = ['hull', 'feifel', 'driverHatch', 'radioHatch', 'turret', 'bin', 'cupola', 'cupolaLid', 'loaderLid', 'mantlet', 'barrel', 'wheel', 'sprocket', 'idler', 'link'];
 export { PART_ORDER };
+const LIDS = new Set(['driverHatch', 'radioHatch', 'cupolaLid', 'loaderLid']);
 
 /** A usable guess at occlusion, for when the baked file is missing. */
 function analyticAO(parts) {
@@ -169,6 +170,12 @@ export function applyAO(parts, bytes, index, lod) {
     if (g.index.count !== e.n) { console.warn(`[tiger] occlusion for ${name} is stale; run npm run bake`); continue; }
     const X = g.attributes.aAux, ix = g.index.array;
     for (let i = 0; i < e.n; i++) X.array[ix[i] * 4 + 1] = bytes[e.at + i];
+    // Lids are baked shut, which leaves their undersides black. Nobody sees an
+    // underside until the lid is open, and then it stands in daylight.
+    if (LIDS.has(name)) {
+      const N = g.attributes.normal, full = X.array instanceof Float32Array ? 1 : 255;
+      for (let i = 0; i < X.count; i++) if (N.getY(i) < -0.3) X.setY(i, Math.max(X.getY(i), 0.72 * (X.normalized ? 1 : full)));
+    }
     X.needsUpdate = true; used++;
   }
   return used;

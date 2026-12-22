@@ -498,7 +498,7 @@ export const STATIONS = {
     label: 'Commander', role: 'commander',
     seat: [L.cupolaX, 2.02, L.cupolaZ],
     eyeButtonedUp: [L.cupolaX, L.cupolaSlitY, L.cupolaZ],     // eyes at the cupola vision slits
-    eyeHeadOut:    [L.cupolaX, 3.20, L.cupolaZ],     // head above the hatch rim
+    eyeHeadOut:    [L.cupolaX, 3.60, L.cupolaZ],     // head above the hatch rim
     eyeExposedRisk: 1.0,
     onTurret: true,
     hatch: 'cupola_hatch',

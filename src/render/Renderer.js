@@ -78,6 +78,12 @@ const STORAGE_KEY = 'tiger101.quality';
  * down on `hardwareConcurrency`, which many mobile browsers under-report or omit
  * entirely for fingerprinting reasons.
  */
+export function isMobileDevice() {
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod|Android/i.test(ua)
+    || (navigator.maxTouchPoints > 1 && /Mac/.test(ua));   // iPadOS claims to be a Mac
+}
+
 export function detectQuality() {
   // A choice the player made themselves always wins.
   try {
@@ -85,9 +91,7 @@ export function detectQuality() {
     if (saved && QUALITY[saved]) return saved;
   } catch { /* private browsing */ }
 
-  const ua = navigator.userAgent || '';
-  const mobile = /iPhone|iPad|iPod|Android/i.test(ua)
-    || (navigator.maxTouchPoints > 1 && /Mac/.test(ua));   // iPadOS claims to be a Mac
+  const mobile = isMobileDevice();
   const cores = navigator.hardwareConcurrency || 0;
   const mem = navigator.deviceMemory || 0;
   const longEdge = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);

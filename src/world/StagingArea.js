@@ -93,7 +93,7 @@ export function buildStagingArea(opts = {}) {
   }
 
   // ---- THE TIGER ----------------------------------------------------------
-  const tiger = buildTiger({ lod, feifel: true });
+  const tiger = buildTiger({ lod: opts.tigerLod ?? lod, feifel: true, turmNummer: opts.tigerTurmNummer || '313' });
   tiger.position.set(0, 0, 0);
   tiger.rotation.y = -12 * DEG;
   g.add(tiger);

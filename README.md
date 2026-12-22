@@ -194,7 +194,8 @@ src/
   ui/         HUD, command menu, touch controls, screens
   audio/      procedurally synthesised sound with hatch-dependent occlusion
 docs/         historical research, gauntlet log
-tools/        static server, browser smoke tests, inspection gallery
+tools/        static server, browser smoke tests, inspection gallery, Tiger studio and occlusion bake
+              (npm run studio, npm run bake; rebake after changing src/render/tiger geometry)
 tests/        the simulation test suite
 ```
 

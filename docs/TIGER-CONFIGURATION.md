@@ -17,7 +17,7 @@ is the short, citable form plus the dimensional dossier.
 | **Fahrgestell-Nr. band** | 250200 – 250380 (**before** 250391) |
 | **Campaign** | Operation Zitadelle / Battle of Kursk, 5–17 July 1943 |
 | **Unit** | 3. Kompanie, schwere Panzer-Abteilung 503, Belgorod sector, Army Group South |
-| **Representative vehicle** | Turmnummer **"S13"** |
+| **Representative vehicle** | Turmnummer **"313"** — a plausible 3. Kompanie number, not a claim about one documented tank |
 | **Primary visual reference** | user-supplied Kursk photographs, `docs/reference/` |
 | **Primary dimensional reference** | user-supplied technical diagram, `docs/reference/` |
 
@@ -32,6 +32,11 @@ the name the crews and the factory drawings used.
 - **TZF 9b binocular gunner's sight**, 2.5×, 25° field — therefore **two sight
   apertures in the mantlet**.
 - **Walzenblende** cast mantlet, 100–120 mm, ~200 mm at the trunnion bosses.
+- **Turret stowage bin** on the rear wall. Earlier versions of this file said 503's
+  Kursk vehicles did not carry it; the reference photographs show it, and the
+  pack outranks this file.
+- **Two Bosch headlights** on the front of the hull roof (field-commander photograph).
+- **Spare track** hung across the nose plate.
 - **Rubber-tyred interleaved road wheels**, 8 torsion-bar stations per side,
   24 wheels per side in three ranks.
 - **Feifel air cleaners** — two cylinders on the rear plate with trunking forward
@@ -43,8 +48,9 @@ the name the crews and the factory drawings used.
 - **Maybach HL 230 P45** engine; deep-wading capability retained.
 - **Kgs 63/725/130 combat track**, 725 mm wide, 130 mm pitch, 96 links per side.
 - 25 mm hull and turret roof.
-- **Dunkelgelb RAL 7028** base over red-oxide primer, no factory camouflage
-  pattern; Balkenkreuz on hull sides and rear, "S13" on the turret sides.
+- **Dunkelgelb RAL 7028** base over red-oxide primer with **unit-applied sprayed
+  olive-green** soft-edged patches (photograph 231); Balkenkreuz on the hull sides;
+  three-digit black numerals outlined in white on the turret sides.
 
 ## 3. Features ABSENT — and why
 
@@ -60,8 +66,7 @@ different build state, and adding any of them is an automatic CRITICAL failure.
 | Nahverteidigungswaffe (roof close-defence weapon) | Dec 1943 | Pistol port instead |
 | 40 mm hull and turret roof | March 1944 | 25 mm here |
 | Loader's roof periscope in a rotating mount | later production | Fixed forward periscope |
-| Turret stowage bin on the rear | later, and unit-dependent | Not on 503's Kursk vehicles |
-| Three-tone ambush camouflage | Aug 1944 | Plain Dunkelgelb |
+| Ambush (dot) camouflage | Aug 1944 | Two-tone sprayed yellow and green here |
 
 **Rule:** no late-war feature may be added because it is recognisable. If it did
 not exist in June 1943 it is not on this tank.
@@ -76,10 +81,13 @@ and is fixed in the geometry, never with textures or a local scale.
 |---|---|---|---|
 | Length, gun forward | 8.45 m | published | locked |
 | Length, hull only | 6.316 m | published | locked |
-| Width, over combat tracks | 3.705 m | published | locked |
-| Width, over hull | 3.56 m | published | locked |
+| Width, over side mudguards | 3.705 m | diagram, published | matched |
+| Width, over combat tracks | 3.547 m | gauge 2.822 + 0.725 | matched |
+| Width, superstructure | 3.12 m | diagram | matched |
+| Width, lower hull | 1.92 m | diagram | matched |
 | Height, ground to cupola top | 3.00 m | published | locked |
-| Height, ground to turret roof | 2.52 m | derived | locked |
+| Height, ground to hull roof | 1.80 m | diagram | matched |
+| Height, ground to turret roof | 2.62 m aft, 2.48 m at the mantlet | diagram | matched |
 | Ground clearance | 0.47 m | published | locked |
 | Track width, combat | 0.725 m | published | locked |
 | Track pitch | 0.130 m | Kgs 63/**725/130** | locked |
@@ -92,18 +100,21 @@ and is fixed in the geometry, never with textures or a local scale.
 | Barrel length | 4.930 m (L/56) | published | locked |
 | Gun elevation / depression | +16° / −8° | published | locked |
 | Combat weight | 57 000 kg | published | locked |
-| Turret ring centre, forward of hull centre | 0.35 m | current model | **verify from diagram** |
-| Trunnion height above ground | 2.12 m | current model | **verify from diagram** |
-| Road wheel station pitch | — | — | **derive from diagram** |
-| Sprocket centre height and position | — | — | **derive from diagram** |
-| Idler centre height and position | — | — | **derive from diagram** |
-| Cupola centre, offset from turret centre | −0.46 m, +0.12 m | current model | **verify from diagram** |
-| Mantlet width and diameter | 1.52 m / 0.704 m | current model | **verify from photographs** |
-| Engine deck intake positions | — | — | **verify from photographs** |
+| Fire height (trunnion) | 2.195 m | diagram | matched |
+| Trunnion, forward of origin | 1.17 m | diagram | matched |
+| Turret ring centre | +0.02 m | diagram | matched |
+| Driver's plate, foot | +2.30 m, 0.83 m behind the nose | diagram | matched |
+| Road wheel stations | eight, 0.516 m apart, first at +1.935 m | diagram | matched |
+| Sprocket centre | y 0.70, z +2.60 m | diagram | matched |
+| Idler centre | y 0.60, z −2.32 m | diagram, and 96 links closing | matched |
+| Cupola centre | 0.55 m left, z −0.395 m, radius 0.434 m | diagram | matched |
+| Mantlet width | 1.56 m | diagram, photographs | matched |
 
-Rows marked **verify** are currently the model's own values with no independent
-source. They are the first things checked when the reference pack arrives, and
-they are exactly where an error would hide.
+"Diagram" is the user-supplied 1:50 four-view, measured at 200 px/m after
+rescaling. Its side elevation is stretched about 2% vertically by the scan; the
+front elevation, whose scale agrees with three published figures, wins where the
+two differ. `tests/armour-model.test.js` fires rays at the armour data and at the
+model and fails if the plates are not on the visible steel.
 
 ## 5. Armour geometry
 
@@ -116,25 +127,26 @@ be modelled as such, not butted.
 |---|---|---|---|
 | Hull nose, lower front | 100 mm | 24° | |
 | Hull driver's plate | 100 mm | 9° | driver's visor + MG ball mount |
-| Hull glacis, upper front | 60 mm | 80° | thin, extreme obliquity |
+| Hull nose, below the 100 mm plate | 60 mm | 66° | folds back to the floor |
+| Hull glacis, upper front | 60 mm | 79° | thin, extreme obliquity |
 | Hull side, upper (sponson) | 80 mm | 0° | the real weak spot |
 | Hull side, lower | 60 mm | 0° | shielded by wheels and track |
-| Hull rear | 80 mm | 8° | |
+| Hull rear | 80 mm | 9° | undercut: the top overhangs |
 | Hull roof / floor | 25 mm | horizontal | |
 | Turret front | 100 mm | 0° | |
 | Mantlet | 100–120 mm, ~200 mm at bosses | curved | a casting, not a flat plate |
 | Turret side / rear | 80 mm | 0° | rear carries escape hatch + pistol port |
 | Turret roof | 25 mm | horizontal | |
-| Cupola drum wall | 80 mm | ~10° | |
+| Cupola drum wall | 80 mm | 0° | |
 
 Plate thickness must be **visible geometry** at every edge and interface. Paper-thin
 faces that only look thick because of a texture are an automatic failure (§29).
 
 ## 6. Crew positions
 
-Handedness convention in the codebase: **−X is the crew's left, +X the crew's
-right**, +Z is forward. This matches `STATIONS` in `src/data/tiger1h.js` and must
-not be flipped.
+The vehicle frame is right-handed: **+X is the crew's left**, −X the crew's right,
++Y up, +Z forward, origin on the ground. Data and model are both written in it and
+nothing is mirrored.
 
 | Station | Side | Note |
 |---|---|---|

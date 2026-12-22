@@ -28,7 +28,7 @@ import { OUTCOME } from '../sim/Penetration.js';
 import { EnemyAI, AI_STATE } from '../ai/EnemyAI.js';
 import { FriendlyAI, PLATOON_ORDER } from '../ai/FriendlyAI.js';
 
-import { Renderer, buildTerrainMesh, QUALITY, detectQuality, disposeTree } from '../render/Renderer.js';
+import { Renderer, buildTerrainMesh, QUALITY, detectQuality, disposeTree, isMobileDevice } from '../render/Renderer.js';
 import { buildTiger, updateTiger } from '../render/TigerModel.js';
 import { buildInterior, updateInterior } from '../render/TigerInterior.js';
 import { buildVehicleModel, updateVehicleModel, applyDestroyed } from '../render/VehicleModels.js';
@@ -298,6 +298,8 @@ export class Game {
       rng: this.missionRng,
       terrain: this.terrain,
       lod: this.renderer.qualityName === 'low' ? 1 : 0,
+      tigerLod: this.renderer.qualityName === 'low' || isMobileDevice() ? 1 : 0,
+      tigerTurmNummer: this.campaign.tank?.turmNummer,
       includeRecovery: this.campaign.logistics.recoveryVehicles > 0,
     });
     this.sceneRoot.add(this.staging);
@@ -357,8 +359,9 @@ export class Game {
     // Model, interior and LOD.
     this.tigerGroup = new THREE.Group();
     this.sceneRoot.add(this.tigerGroup);
+    // A phone gets the 266,000-triangle Tiger: every part, coarser curves.
     this.tigerModel = buildTiger({
-      lod: this.renderer.qualityName === 'low' ? 1 : 0,
+      lod: this.renderer.qualityName === 'low' || isMobileDevice() ? 1 : 0,
       turmNummer: this.campaign?.tank?.turmNummer || '313',
     });
     this.tigerGroup.add(this.tigerModel);
@@ -479,10 +482,14 @@ export class Game {
       this.crewFigures[role] = fig;
     }
     // The commander's own body, visible when head-out from the outside.
-    this.commanderBody = buildFigure({ kit: 'panzer', headOnly: true });
-    this.commanderBody.position.set(L.cupolaX, 2.55, L.cupolaZ);
+    // Waist-out and looking over the raised lid, as in the reference photographs.
+    this.commanderBody = buildFigure({ kit: 'panzer' });
+    this.commanderBody.position.set(L.cupolaX, STATIONS.commander.eyeHeadOut[1] - 1.61, L.cupolaZ);
     this.commanderBody.visible = false;
-    this.tigerGroup.add(this.commanderBody);
+    this.commanderBody.userData.head.visible = false;      // the camera is his head
+    const visTurret = this.tigerModel.userData.turret;
+    this.commanderBody.position.sub(visTurret.position);
+    visTurret.add(this.commanderBody);
   }
 
   _populateBattlefield() {
@@ -1074,7 +1081,7 @@ export class Game {
     switch (this.view) {
       case VIEW.HEAD_OUT: local = st.eyeHeadOut; fov = 75; break;
       case VIEW.BINOCULARS: local = st.eyeHeadOut; fov = 11; break;
-      case VIEW.HATCH_OPEN: local = [st.eyeButtonedUp[0], st.eyeButtonedUp[1] + 0.18, st.eyeButtonedUp[2]]; fov = 68; break;
+      case VIEW.HATCH_OPEN: local = [st.eyeButtonedUp[0], st.eyeButtonedUp[1] + 0.32, st.eyeButtonedUp[2]]; fov = 68; break;
       case VIEW.GUNNER_SIGHT: local = STATIONS.gunner.objective; fov = 25; break;
       default: local = st.eyeButtonedUp; fov = 55; break;
     }
@@ -1091,9 +1098,9 @@ export class Game {
     if (this.view === VIEW.BUTTONED) {
       const lookRel = this.commanderLook.yaw;
       local = [
-        local[0] + Math.sin(lookRel) * 0.21,
+        local[0] + Math.sin(lookRel) * 0.43,
         local[1],
-        local[2] + Math.cos(lookRel) * 0.21,
+        local[2] + Math.cos(lookRel) * 0.43,
       ];
     }
 
@@ -1128,7 +1135,10 @@ export class Game {
 
     // Interior lighting only when the player is actually inside.
     const inside = this.view === VIEW.BUTTONED || this.view === VIEW.GUNNER_SIGHT || this.view === VIEW.HATCH_OPEN;
-    this.renderer.setInteriorLighting(inside, cam.position,
+    // The lamp hangs from the turret roof. At his eye it burned a hole in the glass.
+    const lampAt = this.interiorModel.userData.turretLamp?.getWorldPosition(this._lampPos ||= new THREE.Vector3());
+    if (lampAt) lampAt.y -= 0.12;
+    this.renderer.setInteriorLighting(inside, lampAt || cam.position,
       this.tiger.hatchOpen.cupola_hatch);
 
     // The interior is only drawn when the camera is genuinely inside the tank.

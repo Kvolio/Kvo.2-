@@ -26,7 +26,7 @@ official July-1943 designation was *Ausf. E*, and the data files carry both.
 
 > **Tiger I Ausf. H (Sd.Kfz. 181), Henschel, Kassel — May/June 1943 production**
 > Fahrgestell-Nr. band **250200–250380** (i.e. *before* Fgst. 250391)
-> Representative vehicle: **"S13", 3. Kompanie, schwere Panzer-Abteilung 503**,
+> Representative vehicle: **"313", 3. Kompanie, schwere Panzer-Abteilung 503**,
 > Belgorod sector, Army Group South, July 1943.
 
 Everything below is locked to that build state. The single most important consequence:

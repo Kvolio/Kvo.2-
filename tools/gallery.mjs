@@ -202,7 +202,7 @@ if (!ONLY || ONLY.split(',').some((f) => 'light'.includes(f.trim()) || f.trim().
 
 // ---------------------------------------------------------------- in-game views
 // These go through the real camera code, so they show what the player sees.
-if (!ONLY || ONLY === 'views') {
+if (!ONLY || ONLY.includes('view')) {
   await page.evaluate(() => {
     const g = window.__tiger;
     g._galleryHold = null;
@@ -217,6 +217,7 @@ if (!ONLY || ONLY === 'views') {
     ['view-05-gunner-sight', 'gunner_sight'],
   ];
   for (const [name, view] of views) {
+    if (ONLY && ONLY !== 'views' && !ONLY.split(',').some((f) => name.includes(f.trim()))) continue;
     await page.evaluate((v) => {
       const g = window.__tiger;
       if (v !== 'vision_blocks') { g.tiger.hatchOpen.cupola_hatch = true; }
