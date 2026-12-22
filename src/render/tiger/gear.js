@@ -37,7 +37,8 @@ export function wheelLayout() {
 /** One 800 x 75 rubber-tyred road wheel: a deep pressed dish. */
 export function buildRoadWheel(detail) {
   const m = new Mesher({ detail });
-  const S = m.segs(56, 14);
+  m.coarse = detail > 0;
+  const S = m.segs(48, 14);
   const R = L.roadWheelDia / 2, w = 0.0375;
   m.use(MAT.rubber, () => m.lathe([
     [0.352, -w + 0.004], [0.362, -w], [0.388, -w + 0.001], [R, -w + 0.012], [R, w - 0.012], [0.388, w - 0.001], [0.362, w], [0.352, w - 0.004],
@@ -209,7 +210,7 @@ export function buildSuspension(m) {
  */
 export function buildLink(detail) {
   const m = new Mesher({ detail });
-  m.maxEdge = 0;
+  m.maxEdge = 0; m.coarse = true;
   const W = L.trackWidth, P = L.trackPitch, hw = W / 2;
   if (detail === 2) {
     m.use(MAT.trackSteel, () => { m.at({ p: [0, 0.0, 0] }, () => m.box(W, 0.040, P * 0.92)); m.at({ p: [0, 0.028, 0] }, () => m.box(W * 0.96, 0.024, 0.036)); });
@@ -231,17 +232,17 @@ export function buildLink(detail) {
     // Chevron ribs filling the bay behind it.
     if (detail === 0) for (const x of [-0.300, -0.190, -0.080, 0.080, 0.190, 0.300]) {
       const s = Math.sign(x);
-      m.at({ p: [x, 0.014, -0.024], ry: s * 0.42 }, () => m.box(0.012, 0.022, 0.058, { ch: 0.003 }));
+      m.at({ p: [x, 0.014, -0.024], ry: s * 0.42 }, () => m.box(0.012, 0.022, 0.058, { ch: 0 }));
     }
     // Hinge knuckles: five on the leading edge, six on the trailing, interleaved.
-    const kn = (xs, zz) => { for (const [a, b] of xs) m.at({ p: [a, 0, zz], ry: 90 * DEG }, () => m.cyl(0.0165, 0, b - a, detail === 0 ? 14 : 8, { ch: 0.0025 })); };
+    const kn = (xs, zz) => { for (const [a, b] of xs) m.at({ p: [a, 0, zz], ry: 90 * DEG }, () => m.cyl(0.0165, 0, b - a, detail === 0 ? 10 : 5, { ch: 0 })); };
     const cell = (W - 0.016) / 11;
     const A = [], B = [];
     for (let i = 0; i < 11; i++) { const x = -hw + 0.008 + i * cell; (i % 2 ? A : B).push([x + 0.0015, x + cell - 0.0015]); }
     kn(A, P / 2); kn(B, -P / 2);
     // Arms from the web out to each knuckle.
     if (detail === 0) for (const [xs, s] of [[A, 1], [B, -1]]) for (const [a, b] of xs) {
-      m.at({ p: [(a + b) / 2, -0.003, s * 0.050] }, () => m.box(b - a - 0.004, 0.016, 0.026, { ch: 0.002 }));
+      m.at({ p: [(a + b) / 2, -0.003, s * 0.050] }, () => m.box(b - a - 0.004, 0.016, 0.026, { ch: 0 }));
     }
     // Two guide horns on the running face, that keep the wheels between them.
     for (const x of [-0.086, 0.086]) {

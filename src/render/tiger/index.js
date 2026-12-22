@@ -40,7 +40,7 @@ function camo([x, y, z]) {
   const wx = noise3(x * 0.8 + 11, y * 0.8, z * 0.8) - 0.5, wz = noise3(x * 0.8, y * 0.8 + 7, z * 0.8 + 3) - 0.5;
   const a = noise3(x * 0.75 + s * 5.0 + wx * 1.5, y * 0.95 - z * 0.42, z * 1.12 + y * 0.35 + wz * 1.7);
   const b = noise3(x * 2.3, y * 2.3 + 20, z * 2.3);
-  return clamp01(0.5 + (a - 0.545) * 2.6 + (b - 0.5) * 0.42);
+  return clamp01(0.5 + (a - 0.515) * 2.7 + (b - 0.5) * 0.46);
 }
 const gunCamo = ([x, y, z]) => camo([x * 0.4, y, z * 1.25 + 0.6]);
 
@@ -59,7 +59,7 @@ function grime([x, y, z], n) {
   return clamp01(g);
 }
 const gearGrime = (p, n) => clamp01(0.55 + 0.25 * noise3(p[0] * 6, p[1] * 6, p[2] * 6) + 0.1 * n[2] * 0);
-const linkGrime = (p, n) => clamp01(0.62 - 0.55 * smooth(0.034, 0.041, p[1]) + (n[1] < -0.5 ? 0.06 : 0.12) + 0.2 * (noise3(p[0] * 9, p[1] * 9, p[2] * 9) - 0.5));
+const linkGrime = (p, n) => clamp01(0.44 - 0.42 * smooth(0.034, 0.041, p[1]) + (n[1] < -0.5 ? 0.06 : 0.12) + 0.2 * (noise3(p[0] * 9, p[1] * 9, p[2] * 9) - 0.5));
 
 // ---------------------------------------------------------------------------
 //  Authoring. Pure geometry: no textures, no DOM. Used by the game, by the

@@ -203,6 +203,7 @@ export class Mesher {
   constructor({ detail = 0, maxEdge = 0.16 } = {}) {
     this.detail = detail;
     this.maxEdge = detail === 0 ? maxEdge : 0;
+    this.coarse = false;               // skip the extra rings that keep wear off open faces
     this.pos = []; this.nor = []; this.uv = []; this.col = []; this.srf = []; this.edg = [];
     this.m = new Matrix4();
     this.stack = [];
@@ -329,7 +330,7 @@ export class Mesher {
    */
   plate(outline, t, o = {}) {
     const { holes = [], back = true, sides = true, lift = null, liftAll = false } = o;
-    let ch = this.detail === 2 ? 0 : (o.ch ?? Math.min(0.006, t * 0.25));
+    let ch = this.detail === 2 || (this.detail === 1 && this.coarse) ? 0 : (o.ch ?? Math.min(0.006, t * 0.25));
     const band = this.detail === 0 ? (o.band ?? 0.018) : 0;
     const maxE = o.maxEdge ?? this.maxEdge;
 
@@ -402,17 +403,34 @@ export class Mesher {
     if (back) face(0, -1);
     if (sides) {
       const z0 = back ? ch : 0, z1 = t - ch;
+      const rows = this._wall(z0, z1, back ? 0.7 : 0.25, 0.7);
       loops.forEach((l, li) => {
         const n = l.length;
         for (let i = 0; i < n; i++) {
           const j = (i + 1) % n;
           const na = sideN[li][i].out, nb = sideN[li][j].in;
-          const e = 0.7;
-          this.quad(Z(l[i], z0), Z(l[j], z0), Z(l[j], z1), Z(l[i], z1), na, nb, nb, na, e, e, e, e);
+          for (const [za, zb, ea, eb] of rows) {
+            this.quad(Z(l[i], za), Z(l[j], za), Z(l[j], zb), Z(l[i], zb), na, nb, nb, na, ea, ea, eb, eb);
+          }
         }
       });
     }
     return this;
+  }
+
+  /**
+   * Rows for a wall between two worn edges: [from, to, edgeFrom, edgeTo]. A tall
+   * wall needs unworn vertices inside it, or the wear at its two rims
+   * interpolates right across and the whole face comes out chipped.
+   */
+  _wall(z0, z1, e0, e1) {
+    const h = z1 - z0;
+    if (this.detail > 0 || this.coarse || h < 0.055) return [[z0, z1, e0, e1]];
+    const b = Math.min(0.013, h * 0.25), zs = [z0, z0 + b];
+    const n = this.maxEdge ? Math.max(1, Math.round((h - 2 * b) / (this.maxEdge * 1.2))) : 1;
+    for (let i = 1; i <= n; i++) zs.push(z0 + b + (h - 2 * b) * i / n);
+    zs.push(z1);
+    return zs.slice(1).map((z, i) => [zs[i], z, i === 0 ? e0 : 0, i === zs.length - 2 ? e1 : 0]);
   }
 
   // -- blocks --------------------------------------------------------------
@@ -421,8 +439,7 @@ export class Mesher {
   box(w, h, d, o = {}) {
     const x = w / 2, y = h / 2, z = d / 2;
     const lo = Math.min(w, h, d);
-    const c = this.detail === 2 ? 0 : Math.min(o.ch ?? 0.004, lo * 0.3);
-    const seg = this.maxEdge;
+    const c = this.detail === 2 || (this.detail === 1 && this.coarse) ? 0 : Math.min(o.ch ?? 0.004, lo * 0.3);
     const E = 0.55;
     const axes = [[0, x, y, z], [1, y, z, x], [2, z, x, y]];
     for (const [ax, hn, hu, hv] of axes) {
@@ -430,13 +447,15 @@ export class Mesher {
       for (const s of [1, -1]) {
         const n = [0, 0, 0]; n[ax] = s;
         const mk = (a, b) => { const p = [0, 0, 0]; p[ax] = s * hn; p[u] = a; p[v] = b; return p; };
-        const ku = seg ? Math.max(1, Math.ceil((hu * 2) / (seg * 1.5))) : 1;
-        const kv = seg ? Math.max(1, Math.ceil((hv * 2) / (seg * 1.5))) : 1;
         const iu = hu - c, iv = hv - c;
+        const cuts = (h) => {
+          const r = this._wall(-h, h, 1, 1);
+          return [r[0][0], ...r.map((q) => q[1])];
+        };
+        const cu = cuts(iu), cv = cuts(iv), ku = cu.length - 1, kv = cv.length - 1;
         for (let i = 0; i < ku; i++) {
           for (let j = 0; j < kv; j++) {
-            const u0 = -iu + 2 * iu * i / ku, u1 = -iu + 2 * iu * (i + 1) / ku;
-            const v0 = -iv + 2 * iv * j / kv, v1 = -iv + 2 * iv * (j + 1) / kv;
+            const u0 = cu[i], u1 = cu[i + 1], v0 = cv[j], v1 = cv[j + 1];
             const eg = (a, b) => (Math.abs(a) > iu - 1e-6 || Math.abs(b) > iv - 1e-6 ? E : 0);
             const q = [mk(u0, v0), mk(u1, v0), mk(u1, v1), mk(u0, v1)];
             const e = [eg(u0, v0), eg(u1, v0), eg(u1, v1), eg(u0, v1)];
@@ -495,7 +514,7 @@ export class Mesher {
    */
   lathe(profile, seg, o = {}) {
     const { a0 = 0, a1 = Math.PI * 2, scaleY = 1 } = o;
-    const ch = this.detail === 2 ? 0 : (o.ch ?? 0.004);
+    const ch = this.detail === 2 || (this.detail === 1 && this.coarse) ? 0 : (o.ch ?? 0.004);
     // Break the corners.
     const pts = [];                                   // {r,z,nIn,nOut,e}
     const N = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
@@ -520,6 +539,22 @@ export class Mesher {
         pts.push({ r: q0[0], z: q0[1], a: nI, b: nI, e: 1 });
         pts.push({ r: q1[0], z: q1[1], a: nO, b: nO, e: 1 });
       }
+    }
+    // Unworn rings inside long runs, for the same reason as `_wall`.
+    if (this.detail === 0 && !this.coarse) for (let i = pts.length - 2; i >= 0; i--) {
+      const p = pts[i], q = pts[i + 1], l = Math.hypot(q.r - p.r, q.z - p.z);
+      if (l < 0.055 || (!p.e && !q.e && l < this.maxEdge * 1.6)) continue;
+      const cut = [], b = 0.013 / l;
+      if (p.e) cut.push(b);
+      const from = p.e ? b : 0, to = q.e ? 1 - b : 1;
+      const k = this.maxEdge ? Math.round((to - from) * l / (this.maxEdge * 1.2)) : 1;
+      for (let j = 1; j < k; j++) cut.push(from + (to - from) * j / k);
+      if (q.e) cut.push(1 - b);
+      pts.splice(i + 1, 0, ...cut.map((t) => {
+        const v = [p.b[0] + (q.a[0] - p.b[0]) * t, p.b[1] + (q.a[1] - p.b[1]) * t], m = Math.hypot(...v) || 1;
+        const nn = [v[0] / m, v[1] / m];
+        return { r: p.r + (q.r - p.r) * t, z: p.z + (q.z - p.z) * t, a: nn, b: nn, e: 0 };
+      }));
     }
     for (let s = 0; s < seg; s++) {
       const t0 = a0 + (a1 - a0) * s / seg, t1 = a0 + (a1 - a0) * (s + 1) / seg;

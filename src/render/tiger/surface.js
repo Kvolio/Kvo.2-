@@ -101,8 +101,8 @@ export function surfaceTextures(size = 512) {
   const r1 = fbm(S, 6, 5, 4, 71), r2 = fbm(S, 64, 64, 3, 73, 0.6), r3 = fbm(S, 90, 10, 2, 79);
   const plate = new Float32Array(N); for (let i = 0; i < N; i++) plate[i] = r1[i] * 1.0 + r2[i] * 0.30 + r3[i] * 0.10;
   // Sand casting: coarse, lumpy, pitted.
-  const s1 = fbm(S, 11, 11, 4, 83, 0.55), s2 = fbm(S, 46, 46, 3, 89, 0.7);
-  const cast = new Float32Array(N); for (let i = 0; i < N; i++) { const p = s2[i]; cast[i] = s1[i] * 1.5 + p * 0.75 - Math.max(0, 0.36 - p) * 1.6; }
+  const s1 = fbm(S, 14, 14, 4, 83, 0.5), s2 = fbm(S, 70, 70, 3, 89, 0.62);
+  const cast = new Float32Array(N); for (let i = 0; i < N; i++) { const p = s2[i]; cast[i] = s1[i] * 1.25 + p * 0.42 - Math.max(0, 0.34 - p) * 1.1; }
   const [px, py] = slopes(plate, S, S / 512 * 3.0), [cx, cy] = slopes(cast, S, S / 512 * 3.4);
   const normals = dataTexture(S, [px, py, cx, cy]);
   _tex = { size, grime, normals };
@@ -167,7 +167,7 @@ const FRAG_COLOR = /* glsl */`
 
   // ---- Paint ----------------------------------------------------------------
   float spray = vAux.z + (gA.r - 0.5) * 0.30 + (gB.r - 0.5) * 0.14 + (gC.g - 0.5) * 0.10;
-  float green = smoothstep(0.44, 0.60, spray) * uCamo;
+  float green = smoothstep(0.42, 0.60, spray) * uCamo;
   vec3 yel = uYellow * mix(vec3(0.84, 0.82, 0.78), vec3(1.15, 1.15, 1.16), gA.r);
   yel = mix(yel, yel * vec3(1.05, 0.99, 0.88), gB.r * 0.6);
   vec3 grn = uGreen * (0.80 + 0.44 * gB.r);
@@ -193,41 +193,45 @@ const FRAG_COLOR = /* glsl */`
   tMetal *= 1.0 - rust * 0.8; tRough = mix(tRough, 0.92, rust);
 
   // ---- Wear -------------------------------------------------------------------
-  // Edges first: the paint goes where things touch it. A few chips land in the
-  // open too, in clusters.
-  float bite = edge * (0.30 + 0.46 * gA.r) + (gC.b - 0.5) * 0.62 + (gB.b - 0.5) * 0.46;
-  float chip = paint * smoothstep(0.50, 0.58, bite);
-  float open = paint * smoothstep(0.90, 0.94, gC.b * 0.62 + gA.b * 0.40);
-  chip = max(chip, open * 0.7);
-  float core = paint * smoothstep(0.66, 0.76, bite);
-  col = mix(col, vec3(0.115, 0.052, 0.034), chip * 0.80);      // red-oxide primer
+  // Paint wears before it chips: a run of edge that hands and boots find goes
+  // pale and smooth, and only here and there is it knocked right through. The
+  // broad mottle decides which stretches have had the traffic.
+  float traffic = smoothstep(0.42, 0.86, gA.r * 0.62 + gA.b * 0.44);
+  float rub = paint * edge * smoothstep(0.22, 0.62, gB.r * 0.55 + gC.g * 0.35 + traffic * 0.25);
+  col = mix(col, col * 1.16 + vec3(0.030, 0.027, 0.021), rub * 0.62);
+  tRough -= rub * 0.13;
+  float bite = edge * (0.16 + 0.60 * traffic) + (gC.b - 0.5) * 0.60 + (gB.b - 0.5) * 0.52;
+  float chip = paint * smoothstep(0.50, 0.57, bite);
+  float open = paint * smoothstep(0.945, 0.975, gC.b * 0.62 + gA.b * 0.40);
+  chip = max(chip, open * 0.55);
+  float core = paint * smoothstep(0.68, 0.76, bite);
+  col = mix(col, vec3(0.122, 0.066, 0.044), chip * 0.72);      // red-oxide primer
   col = mix(col, vec3(0.085, 0.078, 0.072), core);             // and steel under that
   tMetal = mix(tMetal, 0.65, core * 0.8); tRough = mix(tRough, 0.50, core * 0.7);
   tChip = chip;
-  // Rubbed smooth rather than chipped, just inside the edge.
-  tRough -= paint * edge * (1.0 - chip) * 0.14 * gA.r;
 
   // ---- Weather ------------------------------------------------------------------
   float wall = smoothstep(0.35, 0.95, upright);
-  float dirtRun = wall * smoothstep(0.55, 0.92, run) * (0.40 + 0.60 * run2);
-  col *= 1.0 - dirtRun * 0.34 * uDirt;
+  float dirtRun = wall * smoothstep(0.50, 0.95, run) * (0.30 + 0.70 * run2);
+  col *= 1.0 - dirtRun * vec3(0.30, 0.33, 0.36) * uDirt;
   float paleRun = wall * smoothstep(0.66, 0.97, run2) * smoothstep(0.35, 0.75, gA.r);
   // Oil and handling: broad, dark, slightly glossy.
   float greasy = smoothstep(0.62, 0.95, gA.b) * (1.0 - wall * 0.5) * 0.30;
   col *= 1.0 - greasy * 0.40; tRough -= greasy * 0.22;
 
-  float settle = max(vUpN, 0.0) * 0.30 + (1.0 - vAux.y) * 0.50 + grime * 0.92 + paleRun * 0.10;
+  float settle = max(vUpN, 0.0) * 0.22 + (1.0 - vAux.y) * 0.34 + grime * 0.92 + paleRun * 0.10;
+  settle *= mix(0.62, 1.0, step(0.05, paint + vSurf.y));        // rubber sheds it
   float dust = clamp(settle * (0.45 + 0.95 * gA.r) + (gC.g - 0.5) * 0.22 * settle, 0.0, 1.0) * uDirt;
   dust *= 1.0 - core * 0.6;
-  vec3 earth = mix(uDust, uMud, smoothstep(0.55, 1.0, grime) * smoothstep(0.30, 0.75, gB.r));
+  vec3 earth = mix(uDust, uMud, smoothstep(0.45, 1.0, grime) * smoothstep(0.15, 0.95, gB.r) * 0.75);
   earth *= 0.86 + 0.28 * gC.g;
   col = mix(col, earth, min(dust, 0.90) * 0.86);
   tRough = mix(tRough, 0.97, dust * 0.9);
   tMetal *= 1.0 - dust * 0.92;
 
   // Splashes of mud thrown up off the track.
-  float splat = smoothstep(0.30, 0.90, grime) * smoothstep(0.60, 0.70, gC.b * 0.55 + gB.b * 0.50);
-  col = mix(col, uMud * (0.75 + 0.5 * gC.g), splat * 0.80 * uDirt);
+  float splat = smoothstep(0.40, 0.95, grime) * smoothstep(0.56, 0.84, gC.b * 0.45 + gB.r * 0.40 + gC.g * 0.20);
+  col = mix(col, uMud * (0.85 + 0.35 * gC.g), splat * 0.62 * uDirt);
   tRough = mix(tRough, 0.98, splat); tMetal *= 1.0 - splat;
 
   // Dirt lies in corners whatever the light is doing.
@@ -240,8 +244,8 @@ const FRAG_NORMAL = /* glsl */`
 {
   vec4 t1 = texture2D(uNormals, vUvM * 1.05);
   vec4 t2 = texture2D(uNormals, vUvM * 2.70 + 0.23);
-  vec2 rolled = (t1.rg - 0.5) * 0.50 + (t2.rg - 0.5) * 0.30;
-  vec2 sand = (t1.ba - 0.5) * 0.85 + (t2.ba - 0.5) * 1.05;
+  vec2 rolled = (t1.rg - 0.5) * 0.36 + (t2.rg - 0.5) * 0.20;
+  vec2 sand = (t1.ba - 0.5) * 0.42 + (t2.ba - 0.5) * 0.46;
   vec2 d = mix(rolled, sand, tCast) * uBump;
   // Paint has a thickness: chips have a lip.
   float e = tChip; d += vec2(dFdx(e), dFdy(e)) * 0.0;
@@ -272,8 +276,8 @@ export function tigerMaterial({ decal = null, size = 512, camo = 1 } = {}) {
   const T = surfaceTextures(size);
   m.userData.uniforms = {
     uGrime: { value: T.grime }, uNormals: { value: T.normals },
-    uYellow: { value: col(0xa8935f) }, uGreen: { value: col(0x59603c) },
-    uDust: { value: col(0xa39073) }, uMud: { value: col(0x5b4a36) },
+    uYellow: { value: col(0x9c8650) }, uGreen: { value: col(0x4c5432) },
+    uDust: { value: col(0x8f7c5e) }, uMud: { value: col(0x54442f) },
     uDirt: { value: 1 }, uBump: { value: 1 }, uCamo: { value: camo }, uDecal: { value: decal },
   };
   m.onBeforeCompile = (s) => {
