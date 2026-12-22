@@ -58,6 +58,8 @@ function grime([x, y, z], n) {
   g += (noise3(x * 2.1, y * 2.1, z * 2.1) - 0.5) * 0.30;
   return clamp01(g);
 }
+/** Wheels were swapped about, and came out of the factory plain. */
+const plain = () => 0.12;
 const gearGrime = (p, n) => clamp01(0.55 + 0.25 * noise3(p[0] * 6, p[1] * 6, p[2] * 6) + 0.1 * n[2] * 0);
 const linkGrime = (p, n) => clamp01(0.44 - 0.42 * smooth(0.034, 0.041, p[1]) + (n[1] < -0.5 ? 0.06 : 0.12) + 0.2 * (noise3(p[0] * 9, p[1] * 9, p[2] * 9) - 0.5));
 
@@ -101,10 +103,10 @@ export function authorTiger(detail) {
   put('mantlet', buildMantlet(detail), { pivot: TRUNNION, group: 'gun', camo: gunCamo });
   put('barrel', buildBarrel(detail), { pivot: TRUNNION, group: 'gun', camo: gunCamo });
 
-  put('wheel', buildRoadWheel(detail), { group: 'wheel', count: 48, grime: gearGrime });
-  put('sprocket', buildSprocket(detail), { group: 'sprocket', count: 2, grime: gearGrime });
-  put('idler', buildIdler(detail), { group: 'idler', count: 2, grime: gearGrime });
-  put('link', buildLink(detail), { group: 'link', count: L.trackLinks * 2, grime: linkGrime });
+  put('wheel', buildRoadWheel(detail), { group: 'wheel', count: 48, camo: plain, grime: gearGrime });
+  put('sprocket', buildSprocket(detail), { group: 'sprocket', count: 2, camo: plain, grime: gearGrime });
+  put('idler', buildIdler(detail), { group: 'idler', count: 2, camo: plain, grime: gearGrime });
+  put('link', buildLink(detail), { group: 'link', count: L.trackLinks * 2, camo: plain, grime: linkGrime });
   return parts;
 }
 
@@ -112,7 +114,7 @@ export function authorTiger(detail) {
 export function spareLinks() {
   // A continuous run lying across the nose plate, twelve links, guide horns out.
   const out = [], n = 12, a = 24 * DEG;
-  const c = [0, 1.005, 0]; c[2] = 3.118 - (1.185 - c[1]) * Math.tan(a) + 0.022;
+  const c = [0, 0.925, 0]; c[2] = 3.118 - (1.185 - c[1]) * Math.tan(a) + 0.022;
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * L.trackPitch;
     // link x -> up the plate, link y (ground face) -> into the plate, link z -> across

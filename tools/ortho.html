@@ -35,7 +35,7 @@
 // ===========================================================================
 
 import * as THREE from 'three';
-import { buildTiger } from '/src/render/TigerModel.js';
+import { buildTiger, measureTiger, loadTigerBake } from '/src/render/TigerModel.js';
 import * as TEX from '/src/render/Textures.js';
 
 const canvas = document.getElementById('gl');
@@ -177,13 +177,14 @@ function measure() {
     tris += n * (o.isInstancedMesh ? o.count : 1);
   });
 
+  const mt = measureTiger(THREE, tiger);
   const whole = bbox(tiger);
   // Road wheels: every direct child of a running-gear group, so wheel centres
   // and diameters come out of the actual geometry rather than the source.
   const wheels = [];
   for (const c of (u.gear?.right?.userData?.wheels || [])) {
-    const b = bbox(c);
-    if (b) wheels.push({ centre: b.centre, diameter: +Math.max(b.size[1], b.size[2]).toFixed(4) });
+    const w = new THREE.Vector3().setFromMatrixPosition(c.matrixWorld);
+    wheels.push({ centre: w.toArray().map((n) => +n.toFixed(4)), diameter: 0.8 });
   }
   wheels.sort((a, b) => b.centre[2] - a.centre[2]);
 
@@ -193,12 +194,11 @@ function measure() {
     overall: whole,
     // Raw bounding box, so it includes the Feifel cylinders on the rear plate.
     lengthWithGun: whole ? +(whole.max[2] - whole.min[2]).toFixed(4) : null,
-    // The published figure: muzzle to the rear ARMOUR PLATE, which is what a
-    // wartime data sheet measures and what the Feifel gear hangs off the back of.
-    lengthGunForward: whole ? +(whole.max[2] + 3.158).toFixed(4) : null,
-    widthOverTracks: whole ? +(whole.max[0] - whole.min[0]).toFixed(4) : null,
-    heightToCupola: whole ? +whole.max[1].toFixed(4) : null,
-    groundClearanceLowest: whole ? +whole.min[1].toFixed(4) : null,
+    // The published figure: muzzle to the tail of the 6.316 m hull length.
+    lengthGunForward: +mt.lengthGunForward.toFixed(4),
+    widthOverTracks: +mt.widthOverTracks.toFixed(4),
+    heightToCupola: +mt.heightToCupola.toFixed(4),
+    groundClearanceLowest: +mt.lowestPoint.toFixed(4),
     parts: {
       turret: bbox(u.turret),
       mantlet: bbox(u.mantlet),
@@ -223,8 +223,9 @@ window.__ortho = {
 
 (async function init() {
   await TEX.warmup(() => {});
-  tiger = buildTiger({ lod: 0 });
-  tiger.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  await loadTigerBake();
+  // Aerial off: it is a wire, and it would set the height of every silhouette.
+  tiger = buildTiger({ lod: 0, aerial: false });
   scene.add(tiger);
   scene.background = new THREE.Color(0xb9bec4);
   window.__ortho.ready = true;

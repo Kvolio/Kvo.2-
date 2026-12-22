@@ -109,8 +109,28 @@ function offsetLoop(p, d) {
   return out;
 }
 
-/** The widest offset, up to `d`, that turns none of the loop's edges round. */
-function safeOffset(loops, d) {
+/** Least distance between any two loops of a plate: how thin its web gets. */
+function webWidth(loops) {
+  let best = Infinity;
+  for (let a = 0; a < loops.length; a++) for (let b = 0; b < loops.length; b++) {
+    if (a === b) continue;
+    for (const p of loops[a]) for (let i = 0, n = loops[b].length; i < n; i++) {
+      const q = loops[b][i], r = loops[b][(i + 1) % n];
+      const dx = r[0] - q[0], dy = r[1] - q[1], l = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / l));
+      const e = Math.hypot(p[0] - q[0] - dx * t, p[1] - q[1] - dy * t);
+      if (e < best) best = e;
+    }
+  }
+  return best;
+}
+
+/**
+ * The widest offset, up to `d`, that turns none of the loops' edges round and
+ * does not let two loops cross. Crossed loops triangulate as a filled hole.
+ */
+function safeOffset(loops, d, web = Infinity) {
+  d = Math.min(d, web * 0.42);
   for (let k = 0; k < 6 && d > 0; k++) {
     const ok = loops.every((l) => {
       const o = offsetLoop(l, d), n = l.length;
@@ -342,8 +362,9 @@ export class Mesher {
     });
     if (this.detail === 2) loops = loops.slice(0, 1);
 
-    ch = safeOffset(loops, ch);
-    const bw = band > 0 ? Math.max(0, safeOffset(loops, ch + band) - ch) : 0;
+    const web = loops.length > 1 ? webWidth(loops) : Infinity;
+    ch = safeOffset(loops, ch, web);
+    const bw = band > 0 ? Math.max(0, safeOffset(loops, ch + band, web) - ch) : 0;
 
     const Z = (p, z) => [p[0], p[1], z + (lift && (liftAll || z > t * 0.5) ? lift(p[0], p[1]) : 0)];
 

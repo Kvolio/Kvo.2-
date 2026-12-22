@@ -221,6 +221,8 @@ const FRAG_COLOR = /* glsl */`
 
   float settle = max(vUpN, 0.0) * 0.22 + (1.0 - vAux.y) * 0.34 + grime * 0.92 + paleRun * 0.10;
   settle *= mix(0.62, 1.0, step(0.05, paint + vSurf.y));        // rubber sheds it
+  float lit = step(0.010, vBase.r + vBase.g + vBase.b);           // a hole gathers no dust
+  settle *= lit;
   float dust = clamp(settle * (0.45 + 0.95 * gA.r) + (gC.g - 0.5) * 0.22 * settle, 0.0, 1.0) * uDirt;
   dust *= 1.0 - core * 0.6;
   vec3 earth = mix(uDust, uMud, smoothstep(0.45, 1.0, grime) * smoothstep(0.15, 0.95, gB.r) * 0.75);
@@ -230,7 +232,7 @@ const FRAG_COLOR = /* glsl */`
   tMetal *= 1.0 - dust * 0.92;
 
   // Splashes of mud thrown up off the track.
-  float splat = smoothstep(0.40, 0.95, grime) * smoothstep(0.56, 0.84, gC.b * 0.45 + gB.r * 0.40 + gC.g * 0.20);
+  float splat = lit * smoothstep(0.40, 0.95, grime) * smoothstep(0.56, 0.84, gC.b * 0.45 + gB.r * 0.40 + gC.g * 0.20);
   col = mix(col, uMud * (0.85 + 0.35 * gC.g), splat * 0.62 * uDirt);
   tRough = mix(tRough, 0.98, splat); tMetal *= 1.0 - splat;
 

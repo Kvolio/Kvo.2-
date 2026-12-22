@@ -185,20 +185,22 @@ function frontFittings(m) {
       m.lathe([[0.205, 0], [0.198, 0.022], [0.176, 0.040], [0.166, 0.040]], m.segs(36), { ch: 0.004 });
       const R = 0.182, prof = [];
       for (let i = 0; i <= 9; i++) {
-        const a = (4 + i * 6.6) * DEG;
+        const a = (4 + i * 5.0) * DEG;
         prof.push([Math.cos(a) * R, 0.012 + Math.sin(a) * R * 0.92]);
       }
       m.lathe(prof, m.segs(36), { ch: 0 });
-      // The ball's face is cut back flat around a squared-off embrasure.
+      // The hood's face is cut back flat round a wide, squared-off mouth...
       const rf = prof[prof.length - 1][0], zf = prof[prof.length - 1][1];
-      m.at({ p: [0, 0, zf - 0.030] }, () => m.plate(circle2(0, 0, rf + 0.004, 28), 0.030, {
-        holes: [roundRect(0, 0.004, 0.115, 0.088, 0.020, 3)], back: false, ch: 0.006,
+      m.at({ p: [0, 0, zf - 0.036] }, () => m.plate(circle2(0, 0, rf + 0.004, 36), 0.036, {
+        holes: [roundRect(0, 0.002, 0.196, 0.124, 0.032, 5)], back: false, ch: 0.007,
       }));
+      // ...and the ball itself sits back inside, in the shade.
+      m.at({ p: [0, 0, 0.012] }, () => m.lathe([[0.118, 0], [0.112, 0.030], [0.092, 0.060], [0.058, 0.082], [0.030, 0.090], [0.024, 0.086]], m.segs(28), { ch: 0 }));
     });
-    m.use(MAT.void, () => m.at({ p: [0, 0.004, 0.085] }, () => m.plate(rect2(-0.062, -0.05, 0.062, 0.05), 0.01, { back: false, ch: 0 })));
+    m.use(MAT.void, () => m.at({ p: [0, 0.002, 0.020] }, () => m.plate(rect2(-0.125, -0.10, 0.125, 0.10), 0.004, { back: false, ch: 0, band: 0 })));
     m.use(MAT.gunSteel, () => m.at({ p: [0, 0.006, 0.07], rx: 1.5 * DEG }, () => mg34(m)));
     // KZF 2 sight hole.
-    m.use(MAT.void, () => m.at({ p: [0.080, 0.050, 0.137] }, () => m.cyl(0.010, 0, 0.004, 10)));
+    m.use(MAT.void, () => m.at({ p: [0.060, 0.030, 0.080] }, () => m.cyl(0.009, 0, 0.004, 10)));
   });
 }
 
@@ -417,8 +419,8 @@ function engineDeck(m) {
         m.at({ p: [0, 0, 0.016] }, () => cap(m, 0.078, 0.022));
         m.boltCircle(0.118, 4, 0.012, 0.009, 'hex', Math.PI / 4, 0.016);
       });
-      m.at(onto([1.0, y + 0.017, -1.22], [0, 1, 0]), () => liftEye(m));
-      for (const x of [0.60, 1.40]) for (const z of [-1.90, -2.12]) m.at(onto([x, y, z], [0, 1, 0]), () => m.bolt(0.016, 0.011));
+      m.at(onto([0.62, y + 0.004, -1.94], [0, 1, 0]), () => liftEye(m));
+      for (const x of [1.40]) for (const z of [-1.90, -2.12]) m.at(onto([x, y, z], [0, 1, 0]), () => m.bolt(0.016, 0.011));
     }
   });
   if (m.detail === 2) { m.at(onto([0, y, -1.88], [0, 1, 0]), () => m.cyl(0.25, 0, 0.09, 12)); return; }
@@ -555,12 +557,12 @@ function roofFittings(m) {
     m.at({ p: [x, y + 0.018, z] }, () => m.tube(filletPath([[-0.032, -0.02, 0], [-0.032, 0.025, 0], [0.032, 0.025, 0], [0.032, -0.02, 0]], 0.02), 0.005, 6));
   }
 
-  // ---- Bosch headlight, left front corner; the right one is a bare bracket -----------------
+  // ---- Two Bosch headlights, as on the 503's tanks in the reference pack -------------------
   for (const s of [1, -1]) {
     m.at({ p: [s * 1.33, y, 2.085] }, () => {
       m.at({ p: [0, 0.004, 0] }, () => m.box(0.085, 0.008, 0.085));
-      m.at(onto([0, 0.004, 0], [0, 1, 0]), () => m.cyl(0.013, 0, s > 0 ? 0.075 : 0.045, 10));
-      if (s > 0) {
+      m.at(onto([0, 0.004, 0], [0, 1, 0]), () => m.cyl(0.013, 0, 0.075, 10));
+      {
         m.at({ p: [0, 0.130, -0.030] }, () => {
           m.use(MAT.paintDark, () => m.lathe([[0, -0.055], [0.035, -0.048], [0.062, -0.020], [0.074, 0.030], [0.080, 0.032], [0.080, 0.046], [0.070, 0.050], [0, 0.050]], m.segs(26), { ch: 0.002 }));
           // The Tarnscheinwerfer's hooded slit.
@@ -597,7 +599,7 @@ function glacisFittings(m) {
         const x = 0.16 + u * 0.30, wd = 0.118 * Math.min(1, 0.55 + u * 3) * (1 - Math.pow(Math.max(0, u - 0.72) / 0.28, 2) * 0.75);
         const y = (v - 0.5) * 2 * wd;
         return [x, y, 0.004 + 0.022 * (v - 0.5) * (v - 0.5) * 4 * (1 - u * 0.4)];
-      }, 10, 8));
+      }, 18, 12));
     });
     // Sledgehammer, on the right.
     m.at({ p: [-0.36, 0.06, 0.030], rz: -2 * DEG }, () => {
@@ -658,7 +660,7 @@ function rearPlate(m) {
   // ---- Exhausts: mufflers inside U-shaped sheet-armour shrouds --------------------
   for (const x of [0.365, -0.365]) {
     on(x, 0.80, () => {
-      const w = 0.205, d = 0.262, t = 0.008;
+      const w = 0.205, d = 0.345, t = 0.008;
       const H = 1.10;
       if (m.detail === 2) { m.at({ p: [0, H / 2, d / 2] }, () => m.box(w * 2, H, d)); return; }
       const nA = m.segs(18, 8);
@@ -677,13 +679,13 @@ function rearPlate(m) {
         m.at({ p: [s * (w + 0.022), yy, 0.004] }, () => { m.box(0.044, 0.060, 0.008); m.at({ p: [0.004 * s, 0, 0.004] }, () => m.bolt(0.012, 0.010)); });
       }
       // The muffler itself, its cast-armour collar at the foot, and the outlet.
-      m.at({ p: [0, -0.012, 0.122], rx: -90 * DEG }, () => {
+      m.at({ p: [0, -0.012, 0.178], rx: -90 * DEG }, () => {
         m.use(MAT.rust, () => m.lathe([[0, 0.03], [0.128, 0.03], [0.140, 0.07], [0.140, 0.96], [0.118, 1.02], [0.066, 1.045], [0.066, 1.15], [0.058, 1.15], [0.058, 1.05]], m.segs(26), { ch: 0.004 }));
         m.use(MAT.soot, () => m.lathe([[0.058, 1.15], [0.058, 1.03], [0, 1.03]].reverse(), m.segs(18), { ch: 0 }));
         m.use(MAT.paintCast, () => m.lathe([[0.150, -0.03], [0.165, 0.0], [0.165, 0.10], [0.146, 0.13]], m.segs(26), { ch: 0.006 }));
       });
       // The hinged rain flap over the outlet.
-      m.at({ p: [0, H + 0.052, 0.200], rx: -52 * DEG }, () => { m.use(MAT.rust, () => m.at({ p: [0, 0, 0] }, () => m.plate(circle2(0, 0.045, 0.078, 22), 0.004, { ch: 0.001, band: 0 }))); });
+      m.at({ p: [0, H + 0.052, 0.256], rx: -52 * DEG }, () => { m.use(MAT.rust, () => m.at({ p: [0, 0, 0] }, () => m.plate(circle2(0, 0.045, 0.078, 22), 0.004, { ch: 0.001, band: 0 }))); });
     });
   }
   if (m.detail === 2) return;
