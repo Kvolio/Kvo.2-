@@ -1,0 +1,93 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Tiger studio</title>
+<style>html,body{margin:0;background:#888}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script></head>
+<body><canvas id="gl"></canvas><script type="module">
+// Lights the Tiger the way the photographs are lit: one hard sun, one big sky,
+// one dirt road. No post-processing to hide behind.
+import * as THREE from 'three';
+import { buildTiger, updateTiger, loadTigerBake } from '/src/render/TigerModel.js';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1600), H = +(q.get('h') || 1000), LOD = +(q.get('lod') || 0);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(+(q.get('dpr') || 1)); r.setSize(W, H);
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92;
+const scene = new THREE.Scene();
+
+const sunDir = new THREE.Vector3(0.62, 0.86, 0.60).normalize();
+const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { sun: { value: sunDir } },
+  vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `varying vec3 d; uniform vec3 sun;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+    float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+    void main(){ vec3 v = normalize(d); float y = v.y;
+      vec3 sky = mix(vec3(0.62,0.72,0.82), vec3(0.16,0.32,0.60), pow(max(y,0.),0.55));
+      vec2 p = v.xz/(max(y,0.02)+0.18)*1.6; float c = 0.; float a=.5; for(int i=0;i<5;i++){ c+=a*n(p); p*=2.03; a*=.5; }
+      c = smoothstep(.50,.78,c)*smoothstep(0.02,0.18,y);
+      sky = mix(sky, vec3(1.05,1.03,1.0), c*0.75);
+      sky += vec3(1.0,0.86,0.62)*(pow(max(dot(v,sun),0.),350.)*18. + pow(max(dot(v,sun),0.),6.)*0.16);
+      vec3 g = vec3(0.235,0.200,0.140);
+      vec3 far = mix(vec3(0.30,0.33,0.20), vec3(0.55,0.60,0.62), 0.45);
+      vec3 col = y < 0. ? mix(far, g, smoothstep(0.,-0.10,y)) : sky;
+      gl_FragColor = vec4(col,1.); }` });
+const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 32), skyMat); scene.add(sky);
+const pm = new THREE.PMREMGenerator(r); const envScene = new THREE.Scene(); envScene.add(sky.clone());
+scene.environment = pm.fromScene(envScene, 0.02, 0.1, 1000).texture;
+const sun = new THREE.DirectionalLight(0xfff0d8, 4.1); sun.position.copy(sunDir).multiplyScalar(30);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const sc = sun.shadow.camera; sc.left = sc.bottom = -6.5; sc.right = sc.top = 6.5; sc.near = 5; sc.far = 60;
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; scene.add(sun);
+
+// Ground: a dry road.
+{
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = '#8d7a5c'; g.fillRect(0, 0, S, S);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 9000; i++) { const x = rnd() * S, y = rnd() * S, k = rnd(); g.globalAlpha = 0.05 + rnd() * 0.12; g.fillStyle = k < .5 ? '#6d5a40' : '#a8977a'; g.beginPath(); g.ellipse(x, y, 2 + rnd() * 26, 1 + rnd() * 12, rnd() * 3, 0, 7); g.fill(); }
+  for (let i = 0; i < 26000; i++) { g.globalAlpha = 0.25 + rnd() * 0.4; g.fillStyle = rnd() < .55 ? '#54452f' : '#b9a98c'; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1 + rnd() * 2); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 24); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const geo = new THREE.PlaneGeometry(140, 140, 200, 200); const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const d = Math.hypot(x, y); p.setZ(i, d > 5 ? 0.05 * Math.sin(x * 0.7) * Math.cos(y * 0.6) * Math.min(1, (d - 5) / 6) : 0); }
+  geo.computeVertexNormals();
+  const gm = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 1, envMapIntensity: 0.6 })); gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm); window.__ground = gm;
+}
+scene.fog = new THREE.Fog(0x9aa5a6, 40, 180);
+
+await loadTigerBake();
+const t0 = performance.now();
+const tiger = buildTiger({ lod: LOD, turmNummer: q.get('nr') || '313', feifel: q.get('feifel') !== '0' });
+const buildMs = performance.now() - t0; scene.add(tiger);
+
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 900);
+const SHOTS = {
+  // Matched to the reference pack.
+  ref211: { p: [9.2, 3.9, 10.4], t: [0.2, 1.35, 0.4], f: 32 },
+  ref231: { p: [7.6, 4.3, 9.0], t: [0.3, 1.45, 0.9], f: 34 },
+  hero: { p: [5.6, 1.75, 8.6], t: [0.25, 1.35, 0.7], f: 40 },
+  heroR: { p: [-5.8, 1.9, 8.2], t: [-0.2, 1.35, 0.7], f: 40 },
+  front: { p: [0.0, 1.9, 14], t: [0, 1.45, 0], f: 20 },
+  side: { p: [17, 1.9, 0.9], t: [0, 1.45, 0.9], f: 26 },
+  rear: { p: [4.6, 3.0, -8.6], t: [0, 1.35, -0.6], f: 34 },
+  rearLow: { p: [-3.4, 1.5, -7.6], t: [0, 1.3, -1.4], f: 34 },
+  high: { p: [5.5, 8.2, 6.5], t: [0, 1.5, 0.2], f: 34 },
+  deck: { p: [3.4, 5.2, -5.6], t: [0, 1.8, -1.3], f: 34 },
+  roof: { p: [3.0, 5.4, 2.6], t: [0.05, 2.5, -0.1], f: 34 },
+  face: { p: [2.2, 2.0, 6.0], t: [0.05, 1.7, 2.0], f: 34 },
+  mantlet: { p: [1.7, 2.6, 4.2], t: [0.1, 2.2, 1.3], f: 32 },
+  brake: { p: [1.5, 2.45, 6.4], t: [0, 2.19, 4.95], f: 24 },
+  gear: { p: [5.2, 1.05, 2.4], t: [1.4, 0.75, 1.2], f: 34 },
+  gear2: { p: [6.6, 0.8, 0.0], t: [1.4, 0.75, 0.0], f: 38 },
+  sprocket: { p: [3.9, 1.0, 4.4], t: [1.5, 0.75, 2.4], f: 26 },
+  turretL: { p: [4.6, 2.9, 1.6], t: [0.8, 2.3, 0], f: 32 },
+  cupola: { p: [2.6, 3.7, 1.1], t: [0.5, 2.75, -0.35], f: 26 },
+  nose: { p: [0.9, 1.4, 6.2], t: [0, 1.05, 2.9], f: 30 },
+  visor: { p: [1.4, 2.0, 4.4], t: [0.3, 1.6, 2.3], f: 26 },
+};
+window.__studio = { shots: Object.keys(SHOTS), buildMs, tiger, scene, r, THREE,
+  info: () => ({ calls: r.info.render.calls, tris: r.info.render.triangles, buildMs }),
+  shot(name, o = {}) {
+    const s = o.p ? o : SHOTS[name]; cam.fov = s.f; cam.updateProjectionMatrix(); cam.position.set(...s.p); cam.lookAt(...s.t);
+    r.render(scene, cam); return this.info(); },
+  state(v) { for (let i = 0; i < 240; i++) updateTiger(tiger, v, 1 / 60); } };
+if (q.get('orbit')) { let a = 0.6; const f = () => { a += 0.003; cam.fov = 34; cam.updateProjectionMatrix(); cam.position.set(Math.sin(a) * 11, 3.4, Math.cos(a) * 11 + .6); cam.lookAt(0, 1.4, .6); r.render(scene, cam); requestAnimationFrame(f); }; f(); }
+window.__ready = true;
+</script></body></html>

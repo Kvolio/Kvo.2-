@@ -19,31 +19,81 @@
 import { DEG } from '../core/MathUtil.js';
 
 // --- Layout constants that the renderer and the armour array must agree on ----
+//
+//  Re-measured from the 1:50 drawing in docs/reference/diagrams. Its front
+//  elevation gives 52.8 px/m, and three independent published figures fall out
+//  of that scale to within a centimetre, which is how we know the reading is
+//  good: fire height 2.195 m, track gauge 2.822 m, overall width 3.705 m.
+//
+//  The earlier values had two errors that shaped the entire vehicle:
+//
+//    * 3.547 m was used as the width of the SUPERSTRUCTURE. It is the width over
+//      the TRACKS (gauge 2.822 + one 0.725 track). The superstructure is only
+//      3.12 m wide: it has to fit inside 3.15 m for the railway. The tracks stand
+//      0.21 m proud of the hull on each side, and bolt-on mudguards bridge the
+//      gap out to 3.705 m.
+//    * The driver's plate was put at the nose. It stands 0.86 m BEHIND the nose,
+//      at the back of a long, nearly flat glacis. That step is the Tiger.
+//
+//  Origin: ground level, midway between the nose and the exhaust shrouds, which
+//  is what the published 6.316 m hull length spans. +Z forward.
 export const L = {
   hullLength: 6.316,
   hullHalfL: 3.158,
-  hullWidthUpper: 3.547,   // over superstructure sides (80 mm plate)
-  hullHalfWU: 1.7735,
-  hullWidthLower: 2.26,    // tub between the tracks (60 mm plate)
-  hullHalfWL: 1.13,
-  widthOverTracks: 3.705,
-  trackWidth: 0.725,
-  groundClearance: 0.47,
+
+  // Superstructure (pannier) box, outside faces.
+  hullWidthUpper: 3.12,
+  hullHalfWU: 1.56,
+  frontPlateZ: 2.30,        // foot of the driver's plate
+  frontPlateY: 1.40,        // ...where it meets the glacis
+  rearPlateZ: -2.77,        // top of the rear plate; it is undercut by 9 degrees
+  sponsonFloorY: 1.14,      // lower edge of the side plate at the rear
+  sponsonFloorFrontY: 1.38, // ...and at the front: the side plate deepens aft
+
+  // Lower hull tub between the tracks, outside faces.
+  hullWidthLower: 1.92,
+  hullHalfWL: 0.96,
   hullFloorY: 0.47,
-  sponsonFloorY: 1.00,     // underside of the sponson overhang, above the track
-  hullRoofY: 1.75,
-  turretRingY: 1.75,
-  turretRingDia: 1.83,
-  turretRoofY: 2.52,
-  cupolaTopY: 3.00,
-  turretCentreZ: 0.35,     // turret ring centre, forward of hull centre
-  trunnionZ: 0.62,
-  trunnionY: 2.12,
-  barrelLength: 4.930,
-  muzzleZ: 5.292,          // gives 8.45 m overall with gun forward
+  groundClearance: 0.47,
+  noseZ: 3.13, noseY: 1.24, // the knuckle where glacis meets nose plate
+
+  hullRoofY: 1.80,
+
+  // Tracks and running gear.
+  widthOverall: 3.705,      // over the bolt-on side mudguards
+  widthOverTracks: 3.547,   // over the 725 mm combat track
+  trackX: 1.411,            // half of the 2.822 m gauge
+  trackWidth: 0.725,
+  trackPitch: 0.130,
+  trackLinks: 96,
+  trackContact: 3.61,       // first road wheel axle to last
   roadWheelDia: 0.80,
+  firstWheelZ: 1.935,       // eight stations at 0.516 m from here aft
   sprocketDia: 0.84,
-  trackContact: 3.61,
+  sprocketY: 0.70, sprocketZ: 2.600,
+  idlerDia: 0.60,
+  idlerY: 0.60, idlerZ: -2.320, // set by the tensioner: makes 96 links of 130 mm fit
+
+  // Turret. The ring sits at mid-length, not 0.35 m forward of it.
+  turretRingY: 1.80,
+  turretRingDia: 1.83,
+  turretRadius: 1.15,       // outside of the 80 mm wall
+  turretBaseY: 1.865,
+  turretRoofY: 2.62,
+  turretRoofFrontY: 2.48,   // the roof falls away toward the mantlet...
+  turretRoofBreakZ: 0.30,   // ...forward of here
+  turretCentreZ: 0.02,
+  turretFrontZ: 1.17,       // front edge of the side plates, vehicle coordinates
+  cupolaX: 0.55, cupolaZ: -0.395, cupolaRadius: 0.434,
+  cupolaDrumY: 2.90,
+  cupolaTopY: 3.00,
+
+  // Gun. The trunnions are in the turret's front cheeks.
+  trunnionY: 2.195,         // fire height
+  trunnionZ: 1.17,          // vehicle coordinates, gun forward
+  barrelLength: 4.930,      // the tube, most of whose rear third is indoors
+  muzzleReach: 4.122,       // trunnion to muzzle face, brake included
+  muzzleZ: 5.292,           // gives 8.45 m overall with gun forward
 };
 
 /**

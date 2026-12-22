@@ -1,0 +1,874 @@
+// ===========================================================================
+//  THE HULL
+//
+//  Built the way Henschel built it: a tub of flat plate between the tracks, a
+//  superstructure box standing on top of it and overhanging the tracks, and
+//  sheet-metal mudguards bolted on to bridge the difference in width.
+//
+//  Vehicle coordinates: +X is the crew's LEFT, +Y up, +Z forward.
+// ===========================================================================
+
+import { L } from '../../data/tiger1h.js';
+import {
+  Mesher, MAT, DEG, V, xf, onto, arc2, circle2, roundRect, rect2, spline, filletPath,
+} from './kit.js';
+
+const TAN9 = Math.tan(9 * DEG);
+const W = L.hullHalfWU;          // 1.56 outside of the side plate
+const T = L.hullHalfWL;          // 0.96 outside of the tub
+const ROOF = L.hullRoofY;
+const REAR = L.rearPlateZ;
+
+/** z of the rear plate's outer face at height y. It is undercut. */
+const rearZ = (y) => REAR + (ROOF - y) * TAN9;
+/** z of the driver's plate's outer face at height y. It leans back. */
+const frontZ = (y) => L.frontPlateZ - (y - L.frontPlateY) * TAN9;
+/** Lower edge of the superstructure side: it deepens toward the rear. */
+const skirtY = (z) => L.sponsonFloorY + (L.sponsonFloorFrontY - L.sponsonFloorY)
+  * (z - rearZ(1.14)) / (L.frontPlateZ - rearZ(1.14));
+/** Top surface of the glacis and of the front mudguards that continue it. */
+const glacisY = (z) => L.noseY + (L.frontPlateY - L.noseY)
+  * (L.noseZ - z) / (L.noseZ - L.frontPlateZ);
+const GL = Math.atan2(L.frontPlateY - L.noseY, L.noseZ - L.frontPlateZ);
+
+export { frontZ, rearZ, skirtY, glacisY };
+
+// Frames whose local +Z is outward and whose local X/Y are readable directions.
+const SIDE = (x) => xf({ p: [x, 0, 0], u: [0, 0, -1], v: [0, 1, 0] });   // u=-z, v=y, w=+x
+const ROOFF = (y) => xf({ p: [0, y, 0], u: [1, 0, 0], v: [0, 0, -1] });  // u=x, v=-z, w=+y
+
+// ---------------------------------------------------------------------------
+//  Armour
+// ---------------------------------------------------------------------------
+function armour(m) {
+  // ---- Superstructure sides, 80 mm -----------------------------------------
+  const zf = frontZ(ROOF), sideOut = [
+    [-frontZ(L.sponsonFloorFrontY), L.sponsonFloorFrontY],
+    [-rearZ(L.sponsonFloorY), L.sponsonFloorY],
+    [-rearZ(ROOF), ROOF],
+    [-zf, ROOF],
+  ];
+  m.both(() => m.at(SIDE(W - 0.08), () => m.plate(sideOut, 0.08, { ch: 0.005 })));
+
+  // ---- Driver's plate, 100 mm at 9 degrees ----------------------------------
+  // Sits between the side plates with its face a shade behind their edges, so
+  // the interlock shows at the corner as it does in the photographs.
+  const fpH = (ROOF - L.frontPlateY) / Math.cos(9 * DEG);
+  m.at({ p: [0, L.frontPlateY, L.frontPlateZ - 0.012], rx: -9 * DEG }, () => {
+    m.at({ p: [0, 0, -0.10] }, () => m.plate(rect2(-(W - 0.081), -0.03, W - 0.081, fpH), 0.10, {
+      holes: [], ch: 0.005,
+    }));
+  });
+
+  // ---- Glacis, 60 mm, almost flat --------------------------------------------
+  const gLen = Math.hypot(L.noseZ - L.frontPlateZ, L.frontPlateY - L.noseY);
+  m.at({ p: [0, L.noseY, L.noseZ], u: [1, 0, 0], v: [0, Math.sin(GL), -Math.cos(GL)] }, () => {
+    m.at({ p: [0, 0, -0.06] }, () => m.plate(rect2(-T, 0, T, gLen + 0.02), 0.06, { ch: 0.005 }));
+  });
+
+  // ---- Nose, 100 mm at 24 degrees, and the 60 mm plate folding under it -------
+  const nA = [L.noseY - 0.055, L.noseZ - 0.012];
+  const nB = [0.80, nA[1] - (nA[0] - 0.80) * Math.tan(24 * DEG)];
+  const nH = Math.hypot(nA[0] - nB[0], nA[1] - nB[1]);
+  m.at({ p: [0, nB[0], nB[1]], rx: 24 * DEG }, () => {
+    m.at({ p: [0, 0, -0.10] }, () => m.plate(rect2(-(T - 0.06), 0, T - 0.06, nH), 0.10));
+  });
+  const uB = [L.hullFloorY, 2.20];
+  const uL = Math.hypot(nB[0] - uB[0], nB[1] - uB[1]);
+  const uA = Math.atan2(nB[1] - uB[1], nB[0] - uB[0]);
+  m.at({ p: [0, uB[0], uB[1]], rx: uA }, () => {
+    m.at({ p: [0, 0, -0.06] }, () => m.plate(rect2(-(T - 0.06), 0, T - 0.06, uL + 0.005), 0.06));
+  });
+
+  // ---- Tub sides, 60 mm. They run on past the nose as the towing lugs. ---------
+  const tub = [
+    [-L.noseZ - 0.005, 1.215],
+    [-L.noseZ - 0.012, 0.80],
+    ...arc2(-L.noseZ + 0.108, 0.76, 0.12, Math.PI, Math.PI * 1.42, 5),
+    [-2.56, 0.545],
+    [-2.18, 0.435],
+    [2.52, 0.435],
+    [2.74, 0.62],
+    ...arc2(2.76, 0.80, 0.115, -Math.PI * 0.42, Math.PI * 0.32, 5),
+    [-rearZ(1.16) - 0.02, 1.16],
+    [-2.30, 1.38],
+  ];
+  const lug = [circle2(-3.045, 0.885, 0.042, 14), circle2(2.775, 0.80, 0.042, 14)];
+  m.both(() => m.at(SIDE(T - 0.06), () => m.plate(tub, 0.06, { holes: lug })));
+
+  // ---- Rear plate, 80 mm, undercut 9 degrees -----------------------------------
+  // One plate, full width at the top and notched to the tub below the sponsons.
+  const c9 = Math.cos(9 * DEG);
+  const ry = (y) => (y - 0.55) / c9;
+  const rearOut = [
+    [-(T - 0.06), 0], [T - 0.06, 0], [T - 0.06, ry(1.14)], [W - 0.081, ry(1.14)],
+    [W - 0.081, ry(ROOF)], [-(W - 0.081), ry(ROOF)], [-(W - 0.081), ry(1.14)], [-(T - 0.06), ry(1.14)],
+  ];
+  m.at({ p: [0, 0.55, rearZ(0.55)], u: [-1, 0, 0], v: [0, c9, -Math.sin(9 * DEG)] }, () => {
+    m.at({ p: [0, 0, -0.08] }, () => m.plate(rearOut, 0.08, { ch: 0.005 }));
+  });
+
+  // ---- Floor, sponson floors, roof -----------------------------------------------
+  m.use(MAT.paintDark, () => {
+    m.slab(-(T - 0.06), L.hullFloorY, 2.24, T - 0.06, L.hullFloorY + 0.025, -2.56, { ch: 0 });
+    m.both(() => {
+      const z0 = L.frontPlateZ - 0.06, z1 = rearZ(1.14) + 0.07, n = 6;
+      for (let i = 0; i < n; i++) {
+        const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n;
+        const ya = skirtY(a) + 0.02, yb = skirtY(b) + 0.02;
+        m.flat([W - 0.07, ya, a], [T - 0.01, ya, a], [T - 0.01, yb, b], [W - 0.07, yb, b]);
+      }
+    });
+  });
+
+  // Roof, let in flush with the side plates. Two hatch openings forward.
+  const roofHoles = m.detail < 2 ? [circle2(0.875, -1.69, 0.268, 28), circle2(-0.875, -1.69, 0.268, 28)] : [];
+  const zR = -1.02;
+  m.at(ROOFF(ROOF - 0.025), () => m.plate(
+    rect2(-(W - 0.081), -(frontZ(ROOF) - 0.10), W - 0.081, -zR), 0.024, { holes: roofHoles, back: false, ch: 0.003 }));
+
+  // ---- Welds, on the joints and nowhere else ----------------------------------------
+  const wf = (y) => frontZ(y) - 0.012;
+  m.both(() => {
+    const c = W - 0.080;
+    m.weld([[c, L.frontPlateY + 0.02, wf(L.frontPlateY) + 0.001], [c, ROOF - 0.01, wf(ROOF) + 0.001]], [0.7, 0, 1], 0.013);
+    m.weld([[c, ROOF, frontZ(ROOF) - 0.02], [c, ROOF, zR]], [0, 1, 0], 0.010);
+    m.weld([[c, ROOF, zR], [c, ROOF, REAR + 0.02]], [0, 1, 0], 0.010);
+    m.weld([[c, L.sponsonFloorY + 0.02, rearZ(L.sponsonFloorY) - 0.001], [c, ROOF - 0.01, rearZ(ROOF) - 0.001]], [0.7, 0, -1], 0.013);
+    m.weld([[T - 0.06, 1.17, L.noseZ - 0.02], [T - 0.06, 0.82, nB[1] + 0.01], [T - 0.06, 0.50, 2.27]], [-0.8, 0.1, 1], 0.012);
+  });
+  m.weld([[-(W - 0.09), ROOF, frontZ(ROOF) - 0.112], [W - 0.09, ROOF, frontZ(ROOF) - 0.112]], [0, 1, 0], 0.010);
+  m.weld([[-T, L.frontPlateY + 0.004, wf(L.frontPlateY) + 0.004], [T, L.frontPlateY + 0.004, wf(L.frontPlateY) + 0.004]], [0, 1, 1], 0.014);
+  m.weld([[-(T - 0.07), nA[0] + 0.006, nA[1] + 0.004], [T - 0.07, nA[0] + 0.006, nA[1] + 0.004]], [0, -0.3, 1], 0.012);
+  m.weld([[-(T - 0.07), nB[0], nB[1]], [T - 0.07, nB[0], nB[1]]], [0, -0.7, 1], 0.012);
+}
+
+// ---------------------------------------------------------------------------
+//  Driver's visor and the bow machine gun
+// ---------------------------------------------------------------------------
+function frontFittings(m) {
+  const at = (x, y, fn) => m.at({ p: [x, y, frontZ(y) - 0.012], rx: -9 * DEG }, fn);
+
+  // ---- Fahrersehklappe 80: two heavy guide blocks with a shutter between them --
+  at(0.565, 1.555, () => {
+    if (m.detail === 2) { m.at({ p: [0, 0, 0.04] }, () => m.box(0.64, 0.30, 0.10)); return; }
+    m.use(MAT.paintCast, () => {
+      for (const s of [-1, 1]) {
+        // The guides: thick, square, and standing a hand's breadth off the plate.
+        m.at({ p: [s * 0.265, 0, 0] }, () => {
+          m.plate([[-0.055, -0.155], [0.055, -0.155], [0.055, 0.135], [0.038, 0.155], [-0.038, 0.155], [-0.055, 0.135]], 0.088, { back: false, ch: 0.008 });
+          for (const y of [-0.105, 0.0, 0.105]) m.at({ p: [0, y, 0.088] }, () => m.bolt(0.017, 0.007, 'slot'));
+        });
+      }
+      // Lower shutter, fixed; upper shutter, raised on its slides.
+      m.at({ p: [0, -0.078, 0.012] }, () => m.plate(rect2(-0.205, -0.058, 0.205, 0.058), 0.062, { ch: 0.009 }));
+      m.at({ p: [0, 0.088, 0.012] }, () => m.plate(rect2(-0.205, -0.062, 0.205, 0.058), 0.074, { ch: 0.010 }));
+      // The sill below, that keeps bullet splash out of the slit.
+      m.at({ p: [0, -0.158, 0.0] }, () => m.plate(rect2(-0.215, -0.018, 0.215, 0.010), 0.052, { back: false, ch: 0.005 }));
+      // Rain gutter over the top.
+      m.at({ p: [0, 0.165, 0.0] }, () => m.plate(rect2(-0.235, -0.006, 0.235, 0.006), 0.060, { back: false, ch: 0.002 }));
+    });
+    // The slit itself is dark because there is a man in there and no light.
+    m.use(MAT.void, () => m.at({ p: [0, 0.003, 0.014] }, () => m.plate(rect2(-0.205, -0.024, 0.205, 0.024), 0.012, { back: false, ch: 0 })));
+    m.use(MAT.glass, () => m.at({ p: [0, 0.003, 0.028] }, () => m.box(0.24, 0.036, 0.012)));
+    // The two plugged episcope ports above the visor.
+    for (const s of [-0.035, 0.035]) {
+      m.at({ p: [s, 0.200, 0] }, () => { m.use(MAT.paintCast, () => m.cyl(0.020, 0, 0.007, 14)); });
+    }
+  });
+
+  // ---- Kugelblende 100: the bow MG 34 -------------------------------------------
+  at(-0.51, 1.575, () => {
+    if (m.detail === 2) { m.lathe([[0, 0], [0.18, 0], [0.16, 0.08], [0.08, 0.14], [0, 0.15]], 10, { ch: 0 }); return; }
+    m.use(MAT.paintCast, () => {
+      // Socket ring let into the plate, then the ball standing out of it.
+      m.lathe([[0.205, 0], [0.198, 0.022], [0.176, 0.040], [0.166, 0.040]], m.segs(36), { ch: 0.004 });
+      const R = 0.182, prof = [];
+      for (let i = 0; i <= 9; i++) {
+        const a = (4 + i * 6.6) * DEG;
+        prof.push([Math.cos(a) * R, 0.012 + Math.sin(a) * R * 0.92]);
+      }
+      m.lathe(prof, m.segs(36), { ch: 0 });
+      // The ball's face is cut back flat around a squared-off embrasure.
+      const rf = prof[prof.length - 1][0], zf = prof[prof.length - 1][1];
+      m.at({ p: [0, 0, zf - 0.030] }, () => m.plate(circle2(0, 0, rf + 0.004, 28), 0.030, {
+        holes: [roundRect(0, 0.004, 0.115, 0.088, 0.020, 3)], back: false, ch: 0.006,
+      }));
+    });
+    m.use(MAT.void, () => m.at({ p: [0, 0.004, 0.085] }, () => m.plate(rect2(-0.062, -0.05, 0.062, 0.05), 0.01, { back: false, ch: 0 })));
+    m.use(MAT.gunSteel, () => m.at({ p: [0, 0.006, 0.07], rx: 1.5 * DEG }, () => mg34(m)));
+    // KZF 2 sight hole.
+    m.use(MAT.void, () => m.at({ p: [0.080, 0.050, 0.137] }, () => m.cyl(0.010, 0, 0.004, 10)));
+  });
+}
+
+/** The forward end of an MG 34: perforated jacket, muzzle booster. */
+export function mg34(m) {
+  m.lathe([[0.0, 0], [0.0215, 0], [0.0215, 0.235], [0.018, 0.245], [0.018, 0.275], [0.024, 0.290], [0.024, 0.318], [0.012, 0.330], [0.0075, 0.330]], m.segs(14, 8), { ch: 0.0015 });
+  if (m.detail === 0) {
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + (r % 2) * 0.52;
+      m.at(onto([Math.cos(a) * 0.0218, Math.sin(a) * 0.0218, 0.055 + r * 0.038], [Math.cos(a), Math.sin(a), 0], [0, 0, 1]),
+        () => m.use(MAT.void, () => m.plate(roundRect(0, 0, 0.008, 0.017, 0.0035, 2), 0.0006, { back: false, sides: false, ch: 0, band: 0 })));
+    }
+  }
+  m.use(MAT.void, () => m.at({ p: [0, 0, 0.3305] }, () => m.cyl(0.0072, 0, 0.0004, 10, { ch: 0 })));
+}
+
+// ---------------------------------------------------------------------------
+//  Mudguards
+// ---------------------------------------------------------------------------
+const MG_OUT = L.widthOverall / 2;             // 1.8525
+const MG_ZF = 2.292;
+const MG_ZR = -2.655;
+/** Height of the side mudguards' hinge line on the hull. Falls toward the rear. */
+const hingeY = (z) => 1.262 + (1.502 - 1.262) * (z - MG_ZR) / (MG_ZF - MG_ZR);
+
+function mudguards(m) {
+  const t = 0.004;
+  m.both((_, side) => {
+    // ---- Side guards: four bolt-on sections of pressed sheet ----------------------
+    // Off the hull at the hinge, out and down to 1.8525 m, then a short lip.
+    const N = 4, gap = 0.006;
+    for (let s = 0; s < N; s++) {
+      const z0 = MG_ZF + (MG_ZR - MG_ZF) * s / N - (s ? gap : 0);
+      const z1 = MG_ZF + (MG_ZR - MG_ZF) * (s + 1) / N + (s < N - 1 ? gap : 0);
+      // Hand-bent sheet that has met a few trees: every section sags a little
+      // differently, and nothing about it is quite straight.
+      const k = (side > 0 ? 0 : 7) + s * 3.7;
+      const dent = (z, o) => (Math.sin(z * 5.1 + k) * 0.004 + Math.sin(z * 13.0 + k * 2.3) * 0.0022) * o;
+      const prof = (z) => {
+        const h = hingeY(z), sag = 0.006 * Math.sin(k * 1.7);
+        return [
+          [W + 0.003, h + 0.034], [W + 0.006, h + 0.004], [W + 0.020, h - 0.012],
+          [MG_OUT - 0.014, h - 0.216 + sag + dent(z, 1.0)],
+          [MG_OUT - 0.002, h - 0.232 + sag + dent(z, 1.0)],
+          [MG_OUT - 0.002 - Math.abs(dent(z, 1.2)), h - 0.272 + sag + dent(z, 1.2)],
+        ];
+      };
+      sheet(m, prof, z0, z1, m.detail === 0 ? 10 : 1, t);
+      if (m.detail < 2) {
+        // Bolts through the flange into the hull side.
+        const nb = 3;
+        for (let i = 0; i < nb; i++) {
+          const z = z0 + (z1 - z0) * (i + 0.5) / nb;
+          m.at(onto([W + 0.007, hingeY(z) + 0.019, z], [1, 0, 0]), () => {
+            m.cyl(0.019, 0, 0.003, 12, { ch: 0.001 });
+            m.bolt(0.013, 0.013);
+          });
+        }
+      }
+    }
+
+    // ---- Front guards: they carry the glacis on out over the tracks ----------------
+    const x0 = T - 0.005, x1 = W + 0.005, x2 = 1.775;
+    const zb = L.frontPlateZ - 0.005, zm = 2.60, ze = 3.085;
+    const y = (z) => glacisY(z) - (z > zm ? (z - zm) * 0.045 : 0);
+    const crease = (x) => [
+      [x, y(zb) + 0.004, zb], [x, y(zm) + 0.004, zm], [x, y(ze) + 0.002, ze],
+      [x, y(ze) - 0.012, ze + 0.012], [x, y(ze) - 0.062, ze + 0.016],
+    ];
+    strip(m, [x0, x1], crease, t);                       // the fixed inner part
+    strip(m, [x1 + 0.006, x2], crease, t);               // the folding outer part
+    if (m.detail < 2) {
+      // Hinge between the two, a stiffening rib, and the inner flange.
+      for (const z of [2.42, 2.66, 2.90]) {
+        m.at({ p: [x1 + 0.003, y(z) + 0.011, z], rx: Math.atan2(glacisY(2.3) - glacisY(3.0), 0.7) }, () => {
+          m.at({ p: [0, 0, -0.05] }, () => m.cyl(0.0065, 0, 0.10, 8, { ch: 0.001 }));
+          for (const s of [-1, 1]) m.at({ p: [s * 0.024, -0.004, 0] }, () => m.box(0.040, 0.004, 0.085, { ch: 0.001 }));
+        });
+      }
+      m.at({ p: [(x0 + x1) / 2, y(zm) + 0.006, zm], rx: 0.18 }, () => m.box(x1 - x0 - 0.02, 0.006, 0.030, { ch: 0.002 }));
+      // The return under the outer lip.
+      const lip = [[x2, y(zb) + 0.002, zb], [x2, y(zm) + 0.002, zm], [x2, y(ze), ze]];
+      for (let i = 0; i < 2; i++) {
+        const a = lip[i], b = lip[i + 1];
+        m.flat(b, a, [a[0], a[1] - 0.045, a[2]], [b[0], b[1] - 0.045, b[2]]);
+        m.flat(a, b, [b[0] - 0.002, b[1] - 0.045, b[2]], [a[0] - 0.002, a[1] - 0.045, a[2]]);
+      }
+    }
+
+    // ---- Rear guards: a box over the back of the track, with a hinged flap ----------
+    const rz = rearZ(1.20);
+    const rear = (x) => [
+      [x, 1.215, rz - 0.002], [x, 1.205, rz - 0.17], [x, 1.170, rz - 0.245], [x, 0.955, rz - 0.285], [x, 0.760, rz - 0.300],
+    ];
+    strip(m, [T + 0.055, 1.765], rear, t, true);
+    if (m.detail < 2) {
+      const xo = 1.763;
+      m.at(SIDE(xo), () => m.plate([[-rz, 1.212], [-rz + 0.17, 1.203], [-rz + 0.243, 1.168], [-rz + 0.262, 1.08], [-rz + 0.04, 1.06], [-rz, 1.10]], 0.004, { ch: 0, band: 0 }));
+      // The flap's hinge.
+      m.at({ p: [T + 0.075, 0.985, rz - 0.284], ry: 90 * DEG }, () => m.cyl(0.009, 0, 1.765 - T - 0.09, 8));
+    }
+  });
+}
+
+/**
+ * Sheet metal whose cross-section varies along Z. `prof(z)` gives [x,y] points
+ * running from the hull outward; both faces are built, since both are seen.
+ */
+function sheet(m, prof, z0, z1, n, t) {
+  const rows = [];
+  for (let i = 0; i <= n; i++) {
+    const z = z0 + (z1 - z0) * i / n;
+    rows.push(prof(z).map(([x, y]) => [x, y, z]));
+  }
+  twoSided(m, rows, t);
+}
+
+/** Sheet metal spanning x0..x1 with the same section at each side. */
+function strip(m, xs, section, t, rev = false) {
+  const n = m.detail === 0 ? 5 : 1, rows = [];
+  for (let i = 0; i <= n; i++) rows.push(section(xs[0] + (xs[1] - xs[0]) * i / n));
+  if (rev) rows.reverse();
+  twoSided(m, rows, t);
+}
+
+function twoSided(m, rows, t) {
+  const nr = rows.length, nc = rows[0].length;
+  // Per-segment normals across the section: a pressed fold is a crease.
+  const N = (i, j) => {
+    const a = rows[i][j], b = rows[Math.min(nr - 1, i + 1)][j], c = rows[i][j + 1];
+    const a2 = rows[Math.max(0, i - 1)][j];
+    return V.norm(V.cross(V.sub(c, a), V.sub(b, a2)));
+  };
+  for (let i = 0; i < nr - 1; i++) {
+    for (let j = 0; j < nc - 1; j++) {
+      const n = N(i, j);
+      const q = [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]];
+      const e = [j === 0 ? 0.2 : 0.45, j === nc - 2 ? 1 : 0.45, j === nc - 2 ? 1 : 0.45, j === 0 ? 0.2 : 0.45];
+      const ends = (k) => (k === 0 || k === nr - 1 ? 0.7 : 0);
+      e[0] = Math.max(e[0] * 0.6, ends(i)); e[1] = Math.max(e[1] * 0.6, ends(i));
+      e[2] = Math.max(e[2] * 0.6, ends(i + 1)); e[3] = Math.max(e[3] * 0.6, ends(i + 1));
+      m.quad(...q, n, n, n, n, ...e);
+      const o = V.mul(n, -t), b = q.map((p) => V.add(p, o)), nn = V.mul(n, -1);
+      m.quad(b[1], b[0], b[3], b[2], nn, nn, nn, nn, e[1], e[0], e[3], e[2]);
+    }
+  }
+  // Close the free edges so the sheet has a visible thickness.
+  const edge = (a, b, na) => {
+    const o = V.mul(na, -t), a2 = V.add(a, o), b2 = V.add(b, o);
+    m.flat(a, b, b2, a2); m.flat(b, a, a2, b2);
+  };
+  for (let i = 0; i < nr - 1; i++) edge(rows[i][nc - 1], rows[i + 1][nc - 1], N(i, nc - 2));
+  for (let j = 0; j < nc - 1; j++) {
+    edge(rows[0][j], rows[0][j + 1], N(0, j)); edge(rows[nr - 1][j], rows[nr - 1][j + 1], N(nr - 2, j));
+  }
+}
+
+// ---------------------------------------------------------------------------
+//  Engine deck
+// ---------------------------------------------------------------------------
+
+/** One armoured grating: a deep frame, a dark well, and cast bars across it. */
+function grating(m, x, z0, z1, w, rows, pitch, bar) {
+  const d = z0 - z1, zc = (z0 + z1) / 2, y = ROOF;
+  const fr = 0.036;
+  m.at(xf({ p: [x, y - 0.075, zc], u: [1, 0, 0], v: [0, 0, -1] }), () => {
+    if (m.detail === 2) { m.at({ p: [0, 0, 0.06] }, () => m.use(MAT.iron, () => m.box(w, d, 0.03))); return; }
+    // Well: near-black floor and walls.
+    m.use(MAT.void, () => m.at({ p: [0, 0, -0.01] }, () => m.plate(rect2(-w / 2 + 0.01, -d / 2 + 0.01, w / 2 - 0.01, d / 2 - 0.01), 0.005, { back: false, ch: 0, band: 0 })));
+    m.use(MAT.paintCast, () => {
+      m.plate(rect2(-w / 2, -d / 2, w / 2, d / 2), 0.092, {
+        holes: [rect2(-w / 2 + fr, -d / 2 + fr, w / 2 - fr, d / 2 - fr)], back: false, ch: 0.004,
+      });
+      const iw = w - 2 * fr, id = d - 2 * fr, cell = iw / rows;
+      // Longitudinal ribs dividing the grating into bays.
+      for (let r = 1; r < rows; r++) {
+        m.at({ p: [-iw / 2 + r * cell, 0, 0.056] }, () => m.box(0.022, id, 0.056, { ch: 0.003 }));
+      }
+      // The bars. Canted, so they stop a shot from above and still breathe.
+      const n = Math.max(3, Math.round(id / pitch));
+      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
+        const v = -id / 2 + (i + 0.5) * id / n;
+        m.at({ p: [-iw / 2 + (r + 0.5) * cell, v, 0.054], rx: 0.42 }, () => m.box(cell - 0.022, bar, 0.040, { ch: 0.002 }));
+      }
+    });
+  });
+}
+
+function engineDeck(m) {
+  const y = ROOF;
+  const zA = -1.02, zB = REAR + 0.085;
+  // ---- Deck plates --------------------------------------------------------------
+  m.at(ROOFF(y - 0.026), () => {
+    // Outer strips each side, frames for the gratings.
+    for (const s of [-1, 1]) {
+      const a = s > 0 ? 0.530 : -(W - 0.081), b = s > 0 ? W - 0.081 : -0.530;
+      const hole = (zz0, zz1) => rect2(s > 0 ? 0.553 : -1.447, -zz0, s > 0 ? 1.447 : -0.553, -zz1);
+      m.plate(rect2(a, -zA, b, -zB), 0.025, { back: false, ch: 0.003, holes: m.detail < 2 ? [hole(-1.075, -1.80), hole(-2.275, -2.66)] : [] });
+    }
+    // Centre section: the engine hatch, and the fixed strips fore and aft of it.
+    m.plate(rect2(-0.526, -zA, 0.526, 1.205), 0.025, { back: false, ch: 0.003 });
+    m.plate(rect2(-0.526, 2.285, 0.526, -zB), 0.025, { back: false, ch: 0.003 });
+  });
+  m.at(ROOFF(y - 0.020), () => m.plate(roundRect(0, 1.745, 1.044, 1.070, 0.03, 3), 0.032, { back: false, ch: 0.006 }));
+
+  m.both(() => {
+    grating(m, 1.0, -1.075, -1.80, 0.894, 3, 0.048, 0.016);
+    grating(m, 1.0, -2.275, -2.66, 0.894, 4, 0.036, 0.012);
+    if (m.detail < 2) {
+      // Hinges of the radiator covers, their locking bolts and the filler caps.
+      for (const x of [0.72, 1.0, 1.28]) {
+        hinge(m, [x, y, -2.245]);
+      }
+      m.at(onto([1.0, y - 0.002, -1.99], [0, 1, 0], [0, 0, 1]), () => {
+        m.use(MAT.paintCast, () => m.plate(roundRect(0, 0, 0.215, 0.29, 0.02, 3), 0.016, { back: false }));
+        m.at({ p: [0, 0, 0.016] }, () => cap(m, 0.078, 0.022));
+        m.boltCircle(0.118, 4, 0.012, 0.009, 'hex', Math.PI / 4, 0.016);
+      });
+      m.at(onto([1.0, y + 0.017, -1.22], [0, 1, 0]), () => liftEye(m));
+      for (const x of [0.60, 1.40]) for (const z of [-1.90, -2.12]) m.at(onto([x, y, z], [0, 1, 0]), () => m.bolt(0.016, 0.011));
+    }
+  });
+  if (m.detail === 2) { m.at(onto([0, y, -1.88], [0, 1, 0]), () => m.cyl(0.25, 0, 0.09, 12)); return; }
+
+  // ---- The ventilator mushroom on the engine hatch ----------------------------------
+  m.at(onto([0, y + 0.010, -1.88], [0, 1, 0]), () => {
+    m.use(MAT.paintCast, () => {
+      m.lathe([[0.205, 0], [0.205, 0.030], [0.250, 0.036], [0.252, 0.056], [0.235, 0.078], [0.170, 0.096], [0.06, 0.104], [0, 0.105]], m.segs(40), { ch: 0.004 });
+      m.at({ p: [0, 0, 0.103] }, () => m.lathe([[0.045, 0], [0.045, 0.008], [0.03, 0.014], [0, 0.014]], m.segs(16)));
+    });
+    m.boltCircle(0.226, 8, 0.012, 0.009, 'hex', 0.2, 0.022);
+  });
+  // Engine-hatch hinges, handles, and its locking bolts.
+  for (const x of [-0.34, 0.34]) hinge(m, [x, y + 0.010, -1.215], 0.13);
+  for (const x of [-0.40, 0.40]) {
+    handle(m, [x, y + 0.012, -1.50], [0, 1, 0], [0, 0, 1], 0.16);
+    m.at(onto([x, y + 0.012, -2.20], [0, 1, 0]), () => { m.cyl(0.028, 0, 0.008, 16); m.bolt(0.017, 0.018); });
+  }
+  // Fuel and coolant fillers on the rear strip.
+  m.at(onto([0.166, y, -2.48], [0, 1, 0]), () => cap(m, 0.085, 0.030));
+  m.at(onto([-0.200, y, -2.50], [0, 1, 0]), () => {
+    m.use(MAT.paintCast, () => m.lathe([[0.165, 0], [0.162, 0.018], [0.128, 0.024], [0.122, 0.034], [0.05, 0.040], [0, 0.040]], m.segs(28)));
+    m.boltCircle(0.145, 6, 0.010, 0.008, 'hex', 0, 0.018);
+  });
+  m.at(onto([-0.02, y, -2.60], [0, 1, 0]), () => cap(m, 0.040, 0.016));
+}
+
+function cap(m, r, h) {
+  m.use(MAT.paintCast, () => m.lathe([[r, 0], [r, h * 0.7], [r * 0.86, h], [0, h]], m.segs(24)));
+  // A cross-slot, for the key.
+  m.use(MAT.void, () => {
+    m.at({ p: [0, 0, h + 0.0004] }, () => {
+      m.plate(rect2(-r * 0.6, -r * 0.09, r * 0.6, r * 0.09), 0.0004, { back: false, sides: false, ch: 0, band: 0 });
+      m.plate(rect2(-r * 0.09, -r * 0.6, r * 0.09, r * 0.6), 0.0006, { back: false, sides: false, ch: 0, band: 0 });
+    });
+  });
+}
+
+/** A strap hinge lying on the roof, its pin running across the hull. */
+function hinge(m, p, w = 0.11) {
+  m.at({ p }, () => {
+    m.at({ p: [-w / 2, 0.012, 0], ry: 90 * DEG }, () => m.cyl(0.013, 0, w, 10, { ch: 0.002 }));
+    m.at({ p: [0, 0.006, 0.052] }, () => m.box(w * 0.42, 0.012, 0.10));
+    m.at({ p: [0, 0.006, -0.052] }, () => m.box(w * 0.42, 0.012, 0.10));
+    for (const z of [0.078, -0.078]) m.at(onto([0, 0.012, z], [0, 1, 0]), () => m.bolt(0.010, 0.007));
+  });
+}
+
+/** A bent-rod grab handle. */
+export function handle(m, p, n, along, w = 0.14, h = 0.040, r = 0.0075) {
+  if (m.detail === 2) return;
+  m.at(xf({ p, u: along, v: V.cross(V.norm(n), along) }), () => {
+    m.tube(filletPath([[-w / 2, 0, -0.002], [-w / 2, 0, h], [w / 2, 0, h], [w / 2, 0, -0.002]], h * 0.6), r, 8, { caps: false });
+  });
+}
+
+function liftEye(m) {
+  m.use(MAT.paintCast, () => m.lathe([[0.052, 0], [0.050, 0.012], [0.03, 0.018], [0, 0.018]], m.segs(18)));
+  m.tube(Array.from({ length: 11 }, (_, i) => {
+    const a = i / 10 * Math.PI;
+    return [Math.cos(a) * 0.026, 0, 0.012 + Math.sin(a) * 0.036];
+  }), 0.008, 8, { caps: false });
+}
+
+// ---------------------------------------------------------------------------
+//  Hull roof, forward: hatch rims, tools, S-mine dischargers, aerial base
+// ---------------------------------------------------------------------------
+export const HATCH = { x: 0.875, z: 1.69, r: 0.268 };
+
+function roofFittings(m) {
+  const y = ROOF;
+  m.both(() => {
+    // The hatch coaming, and the dark of the compartment under an open lid.
+    m.at(onto([HATCH.x, y - 0.03, HATCH.z], [0, 1, 0], [0, 0, 1]), () => {
+      m.pipe(0.300, 0.262, 0.028, 0.040, 40, { ch: 0.003 });
+      if (m.detail < 2) m.use(MAT.void, () => m.lathe([[0.262, 0.03], [0.262, -0.10], [0, -0.10]].reverse(), m.segs(24), { ch: 0 }));
+    });
+    if (m.detail === 2) return;
+    // Hinge pedestal, on the side toward the hull centre line.
+    m.at({ p: [HATCH.x - 0.325, y, HATCH.z - 0.12] }, () => {
+      m.at({ p: [0, 0.018, 0] }, () => m.box(0.06, 0.036, 0.11));
+      m.at({ p: [0, 0.036, -0.075] }, () => m.cyl(0.016, 0, 0.15, 12));
+    });
+    // S-mine dischargers (Minenabwurfvorrichtung).
+    for (const z of [2.03, 0.18]) smine(m, [1.405, y, z]);
+  });
+  if (m.detail === 2) return;
+  smine(m, [0, y, -2.62]);
+
+  // ---- Aerial base, right rear --------------------------------------------------------
+  m.at(onto([-1.405, y, -0.93], [0, 1, 0]), () => {
+    m.use(MAT.paintCast, () => m.lathe([[0.058, 0], [0.056, 0.012], [0.036, 0.018], [0.030, 0.052], [0.022, 0.060], [0, 0.060]], m.segs(20)));
+    m.boltCircle(0.047, 4, 0.008, 0.007, 'hex', 0.78, 0.012);
+    m.use(MAT.rubber, () => m.lathe([[0.024, 0.055], [0.027, 0.075], [0.019, 0.090], [0.022, 0.105], [0.014, 0.125], [0, 0.127]], m.segs(14), { ch: 0 }));
+  });
+
+  // ---- Cleaning rods, clipped along the left edge ---------------------------------------
+  const rodZ0 = 1.28, rodZ1 = -0.72;
+  for (let i = 0; i < 5; i++) {
+    const x = 1.345 + (i % 3) * 0.034 + (i > 2 ? 0.017 : 0), yy = y + 0.020 + (i > 2 ? 0.029 : 0);
+    m.use(MAT.wood, () => m.at({ p: [x, yy, rodZ1 + (i * 0.031) % 0.08] }, () => m.cyl(0.0155, 0, rodZ0 - rodZ1, 10)));
+    m.use(MAT.steel, () => {
+      m.at({ p: [x, yy, rodZ0 + (i * 0.031) % 0.08] }, () => m.cyl(0.0170, 0, 0.055, 10));
+      m.at({ p: [x, yy, rodZ1 + (i * 0.031) % 0.08 - 0.05] }, () => m.cyl(0.0170, 0, 0.055, 10));
+    });
+  }
+  for (const z of [1.10, 0.28, -0.55]) {
+    m.at({ p: [1.379, y + 0.010, z] }, () => {
+      m.tube(filletPath([[-0.068, -0.01, 0], [-0.068, 0.062, 0], [0.068, 0.062, 0], [0.068, -0.01, 0]], 0.02), 0.006, 6);
+      m.at({ p: [0.090, -0.004, 0] }, () => m.box(0.036, 0.010, 0.030));
+    });
+  }
+
+  // ---- Tow cables, one along each side of the roof ---------------------------------------
+  const cable = (pts, r) => m.use(MAT.cable, () => m.tube(spline(pts, m.detail === 0 ? 70 : 24), r, 9));
+  const eye = (p, d, up = [0, 1, 0]) => m.use(MAT.steel, () => {
+    m.at(xf({ p, u: d, v: up }), () => {
+      const loop = Array.from({ length: 18 }, (_, i) => {
+        const a = i / 18 * Math.PI * 2;
+        return [0.085 + Math.cos(a) * 0.066 * (Math.cos(a) < 0 ? 1.15 : 1), Math.sin(a) * 0.042, 0];
+      });
+      m.tube(loop, 0.017, 9, { closed: true });
+      m.at({ p: [-0.075, 0, 0], ry: 90 * DEG }, () => m.lathe([[0.017, 0], [0.026, 0.01], [0.026, 0.075], [0.019, 0.10]], m.segs(12), { ch: 0.002 }));
+    });
+  });
+  const cy = y + 0.021;
+  cable([[1.10, cy, -0.62], [1.235, cy, -0.30], [1.250, cy + 0.004, 0.35], [1.230, cy, 1.02], [1.22, cy, 1.24]], 0.016);
+  eye([1.22, cy + 0.002, 1.30], [0, 0, 1], [1, 0, 0]);
+  eye([1.03, cy + 0.002, -0.70], [-0.65, 0, -0.75], [0.75, 0, -0.65]);
+  cable([[-1.43, cy, 1.30], [-1.435, cy, 0.60], [-1.425, cy + 0.004, 0.0], [-1.33, cy, -0.42], [-1.20, cy, -0.60], [-1.02, cy, -0.68]], 0.016);
+  eye([-1.43, cy + 0.002, 1.36], [0, 0, 1], [1, 0, 0]);
+  eye([-0.95, cy + 0.002, -0.705], [0.95, 0, -0.3], [0.3, 0, 0.95]);
+  for (const [x, z] of [[1.248, 0.62], [1.243, -0.12], [-1.435, 0.92], [-1.428, 0.10]]) {
+    m.at({ p: [x, y + 0.018, z] }, () => m.tube(filletPath([[-0.032, -0.02, 0], [-0.032, 0.025, 0], [0.032, 0.025, 0], [0.032, -0.02, 0]], 0.02), 0.005, 6));
+  }
+
+  // ---- Bosch headlight, left front corner; the right one is a bare bracket -----------------
+  for (const s of [1, -1]) {
+    m.at({ p: [s * 1.33, y, 2.085] }, () => {
+      m.at({ p: [0, 0.004, 0] }, () => m.box(0.085, 0.008, 0.085));
+      m.at(onto([0, 0.004, 0], [0, 1, 0]), () => m.cyl(0.013, 0, s > 0 ? 0.075 : 0.045, 10));
+      if (s > 0) {
+        m.at({ p: [0, 0.130, -0.030] }, () => {
+          m.use(MAT.paintDark, () => m.lathe([[0, -0.055], [0.035, -0.048], [0.062, -0.020], [0.074, 0.030], [0.080, 0.032], [0.080, 0.046], [0.070, 0.050], [0, 0.050]], m.segs(26), { ch: 0.002 }));
+          // The Tarnscheinwerfer's hooded slit.
+          m.use(MAT.paintDark, () => m.at({ p: [0, 0.012, 0.050] }, () => m.box(0.115, 0.026, 0.040)));
+          m.use(MAT.glass, () => m.at({ p: [0, -0.004, 0.052] }, () => m.box(0.090, 0.012, 0.008)));
+        });
+        m.use(MAT.rubber, () => m.tube(spline([[0.01, 0.10, -0.075], [0.03, 0.04, -0.12], [0.0, 0.012, -0.16], [-0.12, 0.010, -0.18]], 14), 0.006, 6));
+      }
+    });
+  }
+}
+
+function smine(m, p) {
+  m.at(onto(p, [0, 1, 0]), () => {
+    m.use(MAT.paintCast, () => m.lathe([[0.066, 0], [0.066, 0.010], [0.050, 0.014], [0.048, 0.105], [0.040, 0.112]], m.segs(20)));
+    m.use(MAT.void, () => m.lathe([[0, 0.02], [0.040, 0.02], [0.040, 0.112]].map(([r, z]) => [r, z]).reverse(), m.segs(16), { ch: 0 }));
+    m.boltCircle(0.058, 4, 0.007, 0.006, 'hex', 0.78, 0.010);
+  });
+}
+
+// ---------------------------------------------------------------------------
+//  Glacis: shovel, sledgehammer, hatch over the final drive bolts
+// ---------------------------------------------------------------------------
+function glacisFittings(m) {
+  if (m.detail === 2) return;
+  const on = (x, z, fn, yaw = 0) => m.at({ p: [x, glacisY(z), z], u: [Math.cos(yaw), -Math.sin(GL) * Math.sin(yaw) * -1, Math.sin(yaw)], v: [0, Math.cos(GL), Math.sin(GL)] }, fn);
+  void on;
+  const g = xf({ p: [0, glacisY(2.7), 2.7], u: [1, 0, 0], v: [0, Math.sin(GL), -Math.cos(GL)] });
+  m.at(g, () => {                                  // local x across, y uphill, z out
+    // Shovel, lying across the left half.
+    m.at({ p: [0.40, -0.09, 0.028], rz: 3 * DEG }, () => {
+      m.use(MAT.wood, () => m.at({ p: [-0.60, 0, 0], ry: 90 * DEG }, () => m.cyl(0.016, 0, 0.78, 10)));
+      m.use(MAT.iron, () => m.surface((u, v) => {
+        const x = 0.16 + u * 0.30, wd = 0.118 * Math.min(1, 0.55 + u * 3) * (1 - Math.pow(Math.max(0, u - 0.72) / 0.28, 2) * 0.75);
+        const y = (v - 0.5) * 2 * wd;
+        return [x, y, 0.004 + 0.022 * (v - 0.5) * (v - 0.5) * 4 * (1 - u * 0.4)];
+      }, 10, 8));
+    });
+    // Sledgehammer, on the right.
+    m.at({ p: [-0.36, 0.06, 0.030], rz: -2 * DEG }, () => {
+      m.use(MAT.wood, () => m.at({ p: [-0.38, 0, 0], ry: 90 * DEG }, () => m.cyl(0.017, 0, 0.80, 10)));
+      m.use(MAT.iron, () => m.at({ p: [0.40, 0, 0.004] }, () => m.box(0.062, 0.155, 0.062, { ch: 0.012 })));
+    });
+    for (const [x, y] of [[-0.12, -0.09], [0.50, -0.075], [-0.64, 0.07], [-0.12, 0.052]]) toolClip(m, x, y);
+    // Lifting eyes, and the plugged drain.
+    for (const x of [-0.80, 0.80]) m.at({ p: [x, 0.30, 0] }, () => liftEye(m));
+  });
+  // Armoured bolt heads along the foot of the glacis: they hold it to the tub.
+  m.both(() => {
+    for (const z of [2.42, 2.66, 2.90]) {
+      m.at(xf({ p: [0.895, glacisY(z), z], u: [1, 0, 0], v: [0, Math.sin(GL), -Math.cos(GL)] }), () => m.bolt(0.024, 0.008, 'slot'));
+    }
+  });
+}
+
+/** The wing-nut clamp that holds a tool to a plate. */
+export function toolClip(m, x, y) {
+  m.at({ p: [x, y, 0] }, () => {
+    m.at({ p: [0, 0, 0.004] }, () => m.box(0.040, 0.075, 0.008));
+    for (const s of [-1, 1]) m.at({ p: [0, s * 0.027, 0.026] }, () => m.box(0.030, 0.006, 0.044));
+    m.at({ p: [0, 0, 0.048] }, () => m.box(0.034, 0.062, 0.006));
+    m.use(MAT.steel, () => m.at({ p: [0, 0.012, 0.050] }, () => { m.bolt(0.008, 0.014); }));
+  });
+}
+
+// ---------------------------------------------------------------------------
+//  Hull sides: the track-changing cable in its clips
+// ---------------------------------------------------------------------------
+function sideFittings(m) {
+  if (m.detail > 0) return;
+  // A 14 mm cable, laced through a run of welded clips on the left side only.
+  const x = W + 0.013;
+  const pts = [
+    [x, 1.706, -0.72], [x, 1.684, -1.10],
+    [x, 1.712, -1.55], [x, 1.690, -2.00], [x, 1.640, -2.30], [x, 1.575, -2.38], [x, 1.525, -2.28],
+    [x, 1.540, -2.00], [x, 1.575, -1.55], [x, 1.560, -1.10], [x, 1.590, -0.72],
+  ];
+  m.use(MAT.cable, () => m.tube(spline(pts, 110), 0.007, 7));
+  for (const [y, z] of [[1.705, -0.80], [1.698, -1.32], [1.702, -1.80], [1.566, -1.82], [1.565, -1.28], [1.585, -0.80], [1.575, -2.375]]) {
+    m.at({ p: [W, y, z] }, () => {
+      m.at({ p: [0.010, 0.022, 0] }, () => m.box(0.020, 0.010, 0.028, { ch: 0.002 }));
+      m.at({ p: [0.022, 0.004, 0] }, () => m.box(0.006, 0.044, 0.028, { ch: 0.002 }));
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+//  Rear plate
+// ---------------------------------------------------------------------------
+function rearPlate(m) {
+  const c9 = Math.cos(9 * DEG), s9 = Math.sin(9 * DEG);
+  // Local frame on the plate: x to the crew's RIGHT as you face it, y up it, z out.
+  const on = (x, y, fn, z = 0) => m.at(xf({ p: [x, y, rearZ(y)], u: [-1, 0, 0], v: [0, c9, -s9] }), () => (z ? m.at({ p: [0, 0, z] }, fn) : fn()));
+
+  // ---- Exhausts: mufflers inside U-shaped sheet-armour shrouds --------------------
+  for (const x of [0.365, -0.365]) {
+    on(x, 0.80, () => {
+      const w = 0.205, d = 0.262, t = 0.008;
+      const H = 1.10;
+      if (m.detail === 2) { m.at({ p: [0, H / 2, d / 2] }, () => m.box(w * 2, H, d)); return; }
+      const nA = m.segs(18, 8);
+      const U = (r, o) => [
+        [-w - (r - w), o], [-w - (r - w), d - w], ...arc2(0, d - w, r, Math.PI, 0, nA), [w + (r - w), d - w], [w + (r - w), o],
+      ];
+      // Swept as a wall standing off the plate, plan section up the plate.
+      const outer = U(w, 0), inner = U(w - t, 0);
+      m.use(MAT.paint, () => {
+        m.at(xf({ p: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1] }), () => { // w = u x v = -y
+          m.at({ p: [0, 0, -H] }, () => m.plate([...outer, ...inner.slice().reverse()], H, { ch: 0.0025, band: 0.012, maxEdge: 0.14 }));
+        });
+      });
+      // Mounting flanges with bolts.
+      for (const s of [-1, 1]) for (const yy of [0.10, 0.40, 0.70, 0.98]) {
+        m.at({ p: [s * (w + 0.022), yy, 0.004] }, () => { m.box(0.044, 0.060, 0.008); m.at({ p: [0.004 * s, 0, 0.004] }, () => m.bolt(0.012, 0.010)); });
+      }
+      // The muffler itself, its cast-armour collar at the foot, and the outlet.
+      m.at({ p: [0, -0.012, 0.122], rx: -90 * DEG }, () => {
+        m.use(MAT.rust, () => m.lathe([[0, 0.03], [0.128, 0.03], [0.140, 0.07], [0.140, 0.96], [0.118, 1.02], [0.066, 1.045], [0.066, 1.15], [0.058, 1.15], [0.058, 1.05]], m.segs(26), { ch: 0.004 }));
+        m.use(MAT.soot, () => m.lathe([[0.058, 1.15], [0.058, 1.03], [0, 1.03]].reverse(), m.segs(18), { ch: 0 }));
+        m.use(MAT.paintCast, () => m.lathe([[0.150, -0.03], [0.165, 0.0], [0.165, 0.10], [0.146, 0.13]], m.segs(26), { ch: 0.006 }));
+      });
+      // The hinged rain flap over the outlet.
+      m.at({ p: [0, H + 0.052, 0.200], rx: -52 * DEG }, () => { m.use(MAT.rust, () => m.at({ p: [0, 0, 0] }, () => m.plate(circle2(0, 0.045, 0.078, 22), 0.004, { ch: 0.001, band: 0 }))); });
+    });
+  }
+  if (m.detail === 2) return;
+
+  // ---- Between them: the inertia-starter cover and the crank port ----------------------
+  on(0, 1.545, () => {
+    m.use(MAT.paintCast, () => {
+      const d = [];
+      for (const [cx, cy, r, a0, a1] of [[0.075, 0, 0.050, -0.9, 0.9], [0, 0.155, 0.040, 0.95, 2.2], [-0.075, 0, 0.050, 2.25, 4.05], [0, -0.155, 0.040, 4.1, 5.35]]) {
+        d.push(...arc2(cx, cy, r, a0, a1, 6));
+      }
+      m.plate(d, 0.022, { back: false, ch: 0.005 });
+    });
+    for (const y of [-0.155, 0.155]) m.at({ p: [0, y, 0.022] }, () => m.bolt(0.016, 0.013));
+    m.at({ p: [0, 0, 0.022] }, () => m.lathe([[0.040, 0], [0.038, 0.012], [0.018, 0.016], [0, 0.016]], m.segs(18)));
+  });
+  on(0, 0.795, () => {
+    m.use(MAT.paintCast, () => m.lathe([[0.124, 0], [0.122, 0.022], [0.108, 0.030], [0.05, 0.034], [0.038, 0.048], [0, 0.048]], m.segs(34)));
+    m.boltCircle(0.106, 6, 0.012, 0.010, 'hex', 0.3, 0.024);
+  });
+  // Track-tensioner covers, low on each side.
+  for (const x of [0.76, -0.76]) {
+    on(x, 0.80, () => {
+      m.use(MAT.paintCast, () => m.lathe([[0.088, 0], [0.086, 0.026], [0.072, 0.034], [0, 0.036]], m.segs(24)));
+      for (const y of [-0.108, 0.108]) m.at({ p: [0, y, 0] }, () => { m.plate(circle2(0, 0, 0.030, 14), 0.016, { back: false }); m.at({ p: [0, 0, 0.016] }, () => m.bolt(0.014, 0.012)); });
+    });
+  }
+
+  // ---- The 20-tonne jack, across the tank's left side ------------------------------------
+  on(1.02, 1.335, () => {
+    m.at({ p: [0, 0, 0.085], ry: 90 * DEG }, () => {
+      m.use(MAT.iron, () => {
+        m.lathe([[0, -0.30], [0.082, -0.30], [0.082, -0.275], [0.060, -0.262], [0.056, 0.06], [0.064, 0.07], [0.064, 0.115], [0.040, 0.13], [0.038, 0.225], [0.056, 0.232], [0.056, 0.258], [0, 0.258]], m.segs(22), { ch: 0.003 });
+      });
+    });
+    m.use(MAT.iron, () => m.at({ p: [-0.09, 0.062, 0.088] }, () => m.box(0.062, 0.056, 0.056)));
+    for (const x of [-0.16, 0.13]) {
+      m.at({ p: [x, 0, 0] }, () => {
+        m.tube(filletPath([[0, -0.088, 0], [0, -0.080, 0.150], [0, 0.080, 0.150], [0, 0.088, 0]], 0.05), 0.0075, 7);
+        m.at({ p: [0, 0, 0.012] }, () => m.box(0.050, 0.205, 0.024));
+      });
+    }
+  });
+  // Its hardwood block, in a strap beside it.
+  on(1.15, 1.05, () => {});
+  m.at({ p: [-1.02, 1.30, rearZ(1.30) - 0.095], rx: 9 * DEG }, () => {
+    m.use(MAT.wood, () => { for (const y of [-0.055, 0.055]) m.at({ p: [0, y, 0] }, () => m.box(0.32, 0.104, 0.15, { ch: 0.006 })); });
+    m.use(MAT.steel, () => { for (const x of [-0.10, 0.10]) m.at({ p: [x, 0, 0] }, () => {
+      m.at({ p: [0, 0.112, 0] }, () => m.box(0.030, 0.004, 0.162));
+      m.at({ p: [0, 0, -0.078] }, () => m.box(0.030, 0.226, 0.004));
+      m.at({ p: [0, -0.112, 0] }, () => m.box(0.030, 0.004, 0.162));
+    }); });
+  });
+  // Starting crank, clipped low across the plate.
+  on(-0.30, 0.625, () => {
+    m.use(MAT.iron, () => m.tube(filletPath([[-0.30, -0.10, 0.030], [-0.16, -0.10, 0.030], [-0.16, 0.0, 0.030], [0.42, 0.0, 0.030]], 0.02), 0.013, 8));
+    for (const x of [0.02, 0.32]) m.at({ p: [x, 0, 0.018] }, () => m.box(0.034, 0.050, 0.038));
+  });
+  // Convoy light on the left rear mudguard bracket.
+  m.at({ p: [1.12, 1.275, rearZ(1.27) - 0.03], ry: Math.PI }, () => {});
+  // Rear towing shackles.
+  m.both(() => shackle(m, [T - 0.03, 0.80, -2.775], -1));
+}
+
+/** A U-shackle through the towing lug. `dir` +1 at the nose, -1 at the tail. */
+export function shackle(m, p, dir, swing = 0.5) {
+  m.at({ p, rx: dir > 0 ? swing : -swing }, () => {
+    m.use(MAT.steel, () => {
+      const w = 0.062, d = 0.175;
+      const u = [[-w, 0, 0], [-w, -d * 0.6, 0], ...arc2(0, -d * 0.6, w, Math.PI, Math.PI * 2, 8).map(([x, y]) => [x, y, 0]), [w, -d * 0.6, 0], [w, 0, 0]];
+      m.tube(u, 0.021, 10);
+      for (const s of [-1, 1]) m.at({ p: [s * w, 0.004, 0], ry: 90 * DEG }, () => m.at({ p: [0, 0, -0.02] }, () => m.cyl(0.036, 0, 0.040, 16, { ch: 0.005 })));
+      m.at({ p: [-w - 0.045, 0.004, 0], ry: 90 * DEG }, () => {
+        m.cyl(0.024, 0, w * 2 + 0.09, 14);
+        m.cyl(0.036, -0.012, 0.004, 14);
+      });
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+//  Feifel air cleaners — a separate, removable group
+// ---------------------------------------------------------------------------
+export function buildFeifel(detail) {
+  const m = new Mesher({ detail });
+  const c9 = 9 * DEG;
+  m.both(() => {
+    // Two cyclones to a side, in one housing, on the upper corner of the rear plate.
+    const y0 = 1.455, h = 0.49;
+    for (const x of [1.395, 1.085]) {
+      m.at({ p: [x, y0, rearZ(1.62) - 0.165], rx: -90 * DEG - c9 * 0.6 }, () => {
+        m.use(MAT.paint, () => m.lathe([
+          [0, 0], [0.052, 0], [0.060, 0.03], [0.145, 0.150], [0.148, 0.155], [0.148, 0.300], [0.152, 0.302], [0.152, 0.322], [0.148, 0.324],
+          [0.148, 0.445], [0.140, 0.470], [0.06, 0.488], [0, 0.490]], m.segs(28, 10), { ch: 0.003 }));
+      });
+    }
+    if (m.detail === 2) return;
+    // Bracket and the strap round both.
+    m.at({ p: [1.24, 1.67, rearZ(1.67) - 0.045], rx: c9 }, () => m.box(0.50, 0.05, 0.10));
+    m.at({ p: [1.24, 1.835, rearZ(1.62) - 0.190] }, () => { m.box(0.05, 0.05, 0.30); });
+    // The dust-dump toggle between the cones.
+    m.at({ p: [1.24, 1.630, rearZ(1.62) - 0.300] }, () => { m.use(MAT.paintCast, () => m.at({ rx: 0 }, () => m.cyl(0.036, -0.02, 0.02, 16))); });
+
+    // Trunking: off the engine hatch, out along the deck, over the edge, into the drums.
+    const y = ROOF;
+    const run = filletPath([
+      [0.225, y + 0.115, -1.62], [0.335, y + 0.120, -2.02], [0.765, y + 0.115, -2.80],
+      [0.860, y + 0.075, -2.955], [0.965, y - 0.020, -2.955],
+    ], 0.13, 6);
+    m.use(MAT.paint, () => m.tube(run, 0.078, 16, { caps: true }));
+    for (const [i, r] of [[1, 0.098], [2, 0.098]]) void [i, r];
+    // Clamp flanges, and the bellows section that lets the hatch open.
+    const dir = V.norm([0.43, 0, -0.78]);
+    for (const [px, pz] of [[0.342, -2.036], [0.372, -2.090]]) {
+      m.at(onto([px, y + 0.119, pz], dir), () => { m.at({ p: [0, 0, -0.009] }, () => m.cyl(0.104, 0, 0.018, 24)); m.boltCircle(0.092, 6, 0.008, 0.008, 'hex', 0.2, 0.009); });
+    }
+    m.use(MAT.rubber, () => {
+      const pts = Array.from({ length: 19 }, (_, i) => V.add([0.238, y + 0.1155, -1.668], V.mul(V.norm([0.11, 0.005, -0.40]), i * 0.0125)));
+      m.tube(pts, (t, i) => (i % 2 ? 0.092 : 0.082), 16, { caps: false });
+    });
+    // Second pipe, lower and outboard, joining the drums in pairs.
+    m.use(MAT.paint, () => m.tube(filletPath([[0.44, y + 0.060, -2.08], [0.86, y + 0.055, -2.80], [0.98, y + 0.01, -2.94], [1.03, y - 0.06, -2.955]], 0.10, 5), 0.050, 12, { caps: true }));
+    m.at(onto([0.224, y + 0.115, -1.61], [-0.25, 0, 0.95]), () => m.cyl(0.092, -0.02, 0.012, 20));
+    // Feet on the deck.
+    for (const [px, pz] of [[0.52, -2.36], [0.70, -2.68]]) m.at({ p: [px, y + 0.02, pz], ry: -0.5 }, () => m.box(0.040, 0.060, 0.11));
+  });
+  // The junction box on the engine hatch where the two runs meet.
+  if (m.detail < 2) {
+    m.at({ p: [0, ROOF + 0.085, -1.495] }, () => m.box(0.46, 0.15, 0.17, { ch: 0.022 }));
+  }
+  return m;
+}
+
+// ---------------------------------------------------------------------------
+//  Hatch lids (their own meshes, because they open)
+// ---------------------------------------------------------------------------
+
+/**
+ * A driver's or radio operator's hatch lid, authored about its hinge.
+ * Returns the mesher and the pivot in vehicle coordinates. `s` is +1 on the left.
+ */
+export function buildHullHatch(detail, s) {
+  const m = new Mesher({ detail });
+  const pivot = [s * (HATCH.x - 0.325), ROOF + 0.036, HATCH.z - 0.12];
+  m.at({ p: [s * HATCH.x, ROOF + 0.010, HATCH.z] }, () => {
+    m.at(onto([0, 0, 0], [0, 1, 0], [0, 0, 1]), () => {
+      m.lathe([[0.0, -0.022], [0.255, -0.022], [0.285, 0.002], [0.285, 0.018], [0.268, 0.030], [0, 0.034]], m.segs(44), { ch: 0.005 });
+      if (detail === 2) return;
+      // Episcope housing: a hooded casting set at an angle, looking out and forward.
+      m.at({ p: [-s * -0.02, 0.055, 0.030], rz: s * 33 * DEG }, () => {
+        m.use(MAT.paintCast, () => {
+          m.plate(roundRect(0, 0, 0.235, 0.150, 0.03, 3), 0.014, { back: false });
+          m.at({ p: [0, -0.012, 0.014] }, () => m.plate([[-0.085, -0.055], [0.085, -0.055], [0.085, 0.050], [-0.085, 0.050]], 0.062, { back: false, ch: 0.012 }));
+        });
+        m.use(MAT.void, () => m.at({ p: [0, 0.0385, 0.042], rx: -90 * DEG }, () => m.plate(rect2(-0.070, -0.022, 0.070, 0.022), 0.0012, { back: false, ch: 0, band: 0 })));
+        m.boltCircle(0.098, 4, 0.009, 0.007, 'hex', 0.62, 0.014);
+      });
+      m.boltCircle(0.225, 3, 0.013, 0.010, 'hex', 1.2, 0.030);
+    });
+    if (detail < 2) {
+      handle(m, [s * 0.10, 0.030, -0.13], [0, 1, 0], [0.8, 0, 0.6], 0.13, 0.036);
+      // The hinge arm.
+      m.at({ p: [-s * 0.225, 0.034, -0.12] }, () => m.box(0.24, 0.024, 0.062));
+    }
+  });
+  return { m, pivot };
+}
+
+// ---------------------------------------------------------------------------
+export function buildHull(detail) {
+  const m = new Mesher({ detail });
+  armour(m);
+  frontFittings(m);
+  mudguards(m);
+  engineDeck(m);
+  roofFittings(m);
+  glacisFittings(m);
+  sideFittings(m);
+  rearPlate(m);
+  if (detail < 2) m.both(() => shackle(m, [T - 0.03, 0.885, 3.045], 1, 0.25));
+  return m;
+}
+
+export function buildAerial() {
+  const m = new Mesher({ detail: 1 });
+  m.use(MAT.iron, () => m.tube([[-1.405, 1.92, -0.93], [-1.405, 2.60, -0.935], [-1.407, 3.30, -0.95], [-1.410, 3.92, -0.985]], (t) => 0.0065 - t * 0.0038, 6));
+  return m;
+}

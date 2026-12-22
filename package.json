@@ -6,7 +6,9 @@
   "description": "First-person Tiger I Ausf. H crew simulator — Operation Zitadelle, July 1943",
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "bake": "node tools/bake-ao.mjs",
+    "studio": "node tools/studio.mjs"
   },
   "dependencies": {
     "three": "0.169.0"

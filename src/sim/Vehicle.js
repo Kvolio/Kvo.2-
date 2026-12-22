@@ -317,7 +317,8 @@ export class Vehicle {
   muzzle() {
     const Lx = this.spec.L || {};
     const local = [0, Lx.trunnionY ?? 2.1, (Lx.trunnionZ ?? 0.6)];
-    const barrel = (Lx.barrelLength ?? 4.0);
+    // Trunnion to muzzle — NOT the tube length, whose rear third is indoors.
+    const barrel = Lx.muzzleReach ?? Lx.barrelLength ?? 4.0;
     // Rotate the barrel by turret azimuth and gun elevation.
     const az = this.turretAz;
     const el = this.gunElev;
