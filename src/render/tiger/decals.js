@@ -53,19 +53,24 @@ export function numberTexture(text) {
   const w = Math.round(cell * text.length + pad * 2);
   const c = canvas(w, H), g = c.getContext('2d');
   g.lineCap = 'butt'; g.lineJoin = 'miter'; g.miterLimit = 3;
-  for (const [style, lw] of [['#d9d3c2', 0.228], ['#1d1b19', 0.140]]) {
+  // The outline is the figure itself, painted all round a hair's breadth out, so
+  // it is the same width at the ends of a stroke as along it.
+  const ring = Array.from({ length: 28 }, (_, i) => [Math.cos(i / 28 * Math.PI * 2) * 0.036, Math.sin(i / 28 * Math.PI * 2) * 0.036]);
+  for (const [style, offs] of [['#d3cdbb', ring], ['#211f1c', [[0, 0]]]]) {
     g.strokeStyle = style;
     [...text].forEach((ch, i) => {
       const f = DIGIT[ch]; if (!f) return;
-      g.save();
-      g.translate(pad + cell * i + cell * 0.10, pad + 2);
-      g.scale(H * 0.84, H * 0.84);
-      // No two digits are painted quite upright.
-      g.rotate((((ch.charCodeAt(0) * 7 + i * 5) % 5) - 2) * 0.006);
-      g.lineWidth = lw; g.lineCap = lw > 0.2 ? 'square' : 'butt';
-      if (lw > 0.2) g.lineWidth = lw * 0.94;
-      g.beginPath(); f(g); g.stroke();
-      g.restore();
+      for (const [ox, oy] of offs) {
+        g.save();
+        g.translate(pad + cell * i + cell * 0.10, pad + 2);
+        g.scale(H * 0.84, H * 0.84);
+        // No two digits are painted quite upright.
+        g.rotate((((ch.charCodeAt(0) * 7 + i * 5) % 5) - 2) * 0.006);
+        g.translate(ox, oy);
+        g.lineWidth = 0.140;
+        g.beginPath(); f(g); g.stroke();
+        g.restore();
+      }
     });
   }
   const r = { texture: texture(c), aspect: w / H };

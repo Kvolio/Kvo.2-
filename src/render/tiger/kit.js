@@ -197,16 +197,16 @@ export const MAT = {
   weld: mat([0.86, 0.85, 0.82], 0.70, 0.0, 1, 1, 0.5),
   paintDark: mat([0.62, 0.60, 0.56], 0.80, 0.0, 1, 0.3),
   steel: mat(hex(0x5e5a55), 0.46, 0.75, 0, 0.3),
-  trackSteel: mat(hex(0x4c423a), 0.62, 0.55, 0, 1),
-  trackBright: mat(hex(0x8d857b), 0.34, 0.85, 0, 0.3),
+  trackSteel: mat(hex(0x3b3631), 0.60, 0.55, 0, 1),
+  trackBright: mat(hex(0xaaa59b), 0.30, 0.90, 0, 0.3),
   iron: mat(hex(0x34302d), 0.68, 0.45, 0, 0.8),
   gunSteel: mat(hex(0x2b2a2a), 0.40, 0.70, 0, 0),
-  rubber: mat(hex(0x2c2a28), 0.93, 0.0, 0, 0.5),
-  wood: mat(hex(0x8a6239), 0.80, 0.0, 0, 0.2),
+  rubber: mat(hex(0x262422), 0.93, 0.0, 0, 0.5),
+  wood: mat(hex(0x8d7a5a), 0.82, 0.0, 0, 0.2),
   cable: mat(hex(0x46413b), 0.55, 0.60, 0, 0.6),
   soot: mat(hex(0x17130f), 0.95, 0.0, 0, 0.4),
   void: mat(hex(0x050505), 1.0, 0.0, 0, 0, 0),
-  rust: mat(hex(0x5a3522), 0.90, 0.1, 0, 1),
+  rust: mat(hex(0x4a3024), 0.90, 0.1, 0, 1),
   canvas: mat(hex(0x6d6549), 0.95, 0.0, 0, 0.4),
   glass: mat(hex(0x0c1512), 0.08, 0.0, 0, 0),
 };
@@ -220,7 +220,7 @@ export class Mesher {
    * @param {number} [o.detail]  0 full, 1 reduced, 2 silhouette only
    * @param {number} [o.maxEdge] longest edge left on a large plate, metres
    */
-  constructor({ detail = 0, maxEdge = 0.16 } = {}) {
+  constructor({ detail = 0, maxEdge = 0.10 } = {}) {
     this.detail = detail;
     this.maxEdge = detail === 0 ? maxEdge : 0;
     this.coarse = false;               // skip the extra rings that keep wear off open faces

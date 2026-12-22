@@ -38,7 +38,7 @@ export function wheelLayout() {
 export function buildRoadWheel(detail) {
   const m = new Mesher({ detail });
   m.coarse = detail > 0;
-  const S = m.segs(48, 14);
+  const S = m.segs(64, 14);
   const R = L.roadWheelDia / 2, w = 0.0375;
   m.use(MAT.rubber, () => m.lathe([
     [0.352, -w + 0.004], [0.362, -w], [0.388, -w + 0.001], [R, -w + 0.012], [R, w - 0.012], [0.388, w - 0.001], [0.362, w], [0.352, w - 0.004],

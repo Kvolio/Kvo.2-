@@ -97,8 +97,14 @@ function shell(m) {
     const s = x * O[i][0] + z * (O[i][1] - CZ) >= 0 ? 1 : -1;
     return [x * s, 0, z * s];
   });
-  const nY = m.detail === 0 ? 5 : 1;
   const up = [0, 1, 0], dn = [0, -1, 0];
+  // The front edge of each side plate comes to a blunt point at trunnion height,
+  // outboard of the mantlet's ends, and slopes back above and below it.
+  const yN = L.trunnionY, tz = V.norm([O[0][0] - O[1][0], 0, O[0][1] - O[1][1]]);
+  const chev = (y) => (y > yN ? 0.105 * (1 - Math.min(1, (y - yN) / (roofY(O[0][1]) - ch - yN))) : 0.030 + 0.075 * Math.max(0, (y - Y0) / (yN - Y0)));
+  const nose = (p, i, y) => (i === 0 || i === n - 1 ? [p[0] + tz[0] * chev(y) * (i ? -1 : 1), y, p[2] + tz[2] * chev(y)] : p);
+  const fN = (yN - Y0 - ch) / (roofY(O[0][1]) - 2 * ch - Y0);
+  const fs = m.detail === 0 ? [0, fN * 0.34, fN * 0.67, fN, fN + (1 - fN) * 0.33, fN + (1 - fN) * 0.67, 1] : [0, fN, 1], nY = fs.length - 1;
 
   const P = (p, y) => [p[0], y, p[1]];
   const shrink = (i, d) => [O[i][0] - N2[i][0] * d, O[i][1] - N2[i][2] * d];
@@ -108,28 +114,44 @@ function shell(m) {
     const j = i + 1, a = O[i], b = O[j], na = N2[i], nb = N2[j];
     const ta = roofY(a[1]) - ch, tb = roofY(b[1]) - ch, y0 = Y0 + ch;
     for (let k = 0; k < nY; k++) {
-      const f0 = k / nY, f1 = (k + 1) / nY;
+      const f0 = fs[k], f1 = fs[k + 1], ya = (f) => y0 + (ta - y0) * f, yb = (f) => y0 + (tb - y0) * f;
       const e0 = k === 0 ? 0.5 : 0, e1 = k === nY - 1 ? 0.6 : 0;
-      face(P(a, y0 + (ta - y0) * f0), P(a, y0 + (ta - y0) * f1), P(b, y0 + (tb - y0) * f1), P(b, y0 + (tb - y0) * f0),
+      face(nose(P(a, ya(f0)), i, ya(f0)), nose(P(a, ya(f1)), i, ya(f1)), nose(P(b, yb(f1)), j, yb(f1)), nose(P(b, yb(f0)), j, yb(f0)),
         na, na, nb, nb, [e0, e1, e1, e0]);
     }
     const a1 = shrink(i, ch), b1 = shrink(j, ch);
     if (ch) {
       face(P(a, ta), P(a1, ta + ch), P(b1, tb + ch), P(b, tb), na, up, up, nb, [1, 1, 1, 1]);
-      face(P(a1, Y0), P(a, y0), P(b, y0), P(b1, Y0), dn, na, nb, dn, [0.8, 0.8, 0.8, 0.8]);
+      face(nose(P(a1, Y0), i, y0), nose(P(a, y0), i, y0), nose(P(b, y0), j, y0), nose(P(b1, Y0), j, y0), dn, na, nb, dn, [0.8, 0.8, 0.8, 0.8]);
     }
     // Top of the wall, in to where the roof plate is let in, and the underside.
     const ai = I[i], bi = I[j];
     face(P(a1, ta + ch), P(ai, ta + ch), P(bi, tb + ch), P(b1, tb + ch), up, up, up, up, [0.8, 0.1, 0.1, 0.8]);
     m.use(MAT.paintDark, () => face(P(ai, Y0), P(a1, Y0), P(b1, Y0), P(bi, Y0), dn, dn, dn, dn));
   }
-  // The cheeks: the cut ends of the side plates, square to their run.
+  // The cut ends of the side plates: two faces meeting at the point, a bevel down
+  // the outer corner, and the inner side of the point behind them.
   for (const [i, s] of [[0, 1], [n - 1, -1]]) {
-    const a = O[i], c = I[i], ty = roofY(a[1]);
-    const d = V.norm([a[0] - c[0], 0, a[1] - c[1]]);
-    m.at(xf({ p: [c[0], Y0, c[1]], u: s > 0 ? d : V.mul(d, -1), v: up }), () => {
-      m.plate(rect2(s > 0 ? 0 : -WALL, 0, s > 0 ? WALL : 0, ty - Y0), 0.006, { back: false, ch: 0.004 });
-    });
+    const a = O[i], c = I[i], ty = roofY(a[1]) - ch, out = N2[i], b = 0.006;
+    const at = (p, y, back = 0) => [p[0] + tz[0] * s * (chev(y) - back), y, p[1] + tz[2] * (chev(y) - back)];
+    const mix = (k) => [a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k];
+    const ys = [Y0 + ch, yN, ty], q = (...v) => { const f = V.cross(V.sub(v[1], v[0]), V.sub(v[2], v[0])); return f; };
+    const put = (A, B, C, D, nn, e) => { if (V.dot(q(A, B, C), nn) >= 0) m.quad(A, B, C, D, nn, nn, nn, nn, ...e); else m.quad(D, C, B, A, nn, nn, nn, nn, e[3], e[2], e[1], e[0]); };
+    for (let k = 0; k < 2; k++) {
+      const y0 = ys[k], y1 = ys[k + 1], w = b / WALL, sl = (chev(y1) - chev(y0)) / (y1 - y0);
+      const f = V.norm([tz[0] * s, -sl, tz[2]]);
+      const cols = [w, 0.35, 0.7, 1];
+      for (let u = 0; u < 3; u++) for (let v = 0; v < 3; v++) {
+        const h0 = y0 + (y1 - y0) * v / 3, h1 = y0 + (y1 - y0) * (v + 1) / 3, e = u ? 0 : 0.5;
+        put(at(mix(cols[u]), h0), at(mix(cols[u + 1]), h0), at(mix(cols[u + 1]), h1), at(mix(cols[u]), h1), f, [e, 0, 0, e]);
+      }
+      const bn = V.norm(V.add(f, out));
+      put(at(a, y0, 0), at(mix(w), y0), at(mix(w), y1), at(a, y1, 0), bn, [1, 1, 1, 1]);
+      const inn = V.mul(out, -1);
+      put(at(c, y0), [c[0], y0, c[1]], [c[0], y1, c[1]], at(c, y1), inn, [0, 0, 0, 0]);
+    }
+    const bot = [at(a, Y0 + ch), at(c, Y0 + ch), [c[0], Y0 + ch, c[1]], [a[0], Y0 + ch, a[1]]];
+    put(...bot, dn, [0, 0, 0, 0]);
   }
 
   // ---- Roof, two plates ------------------------------------------------------------
@@ -150,7 +172,7 @@ function shell(m) {
     circle2(L.cupolaX, -L.cupolaZ, 0.255, 32),
     roundRect(LOADER.x, -LOADER.z, 0.520, 0.385, 0.075, 5),
   ] : [];
-  m.at(xf({ p: [0, YR - drop - 0.025, 0], u: [1, 0, 0], v: [0, 0, -1] }), () => m.plate(rear, 0.025, { holes, ch: 0.002 }));
+  m.at(xf({ p: [0, YR - drop - 0.025, 0], u: [1, 0, 0], v: [0, 0, -1] }), () => m.plate(rear, 0.025, { holes, ch: 0.002, maxEdge: m.detail ? 0 : 0.055 }));
   const sl = Math.atan2(YR - YF, ZF - ZB), Ls = Math.hypot(YR - YF, ZF - ZB);
   const wF = cross(ZF - 0.03);
   m.at(xf({ p: [0, YR - drop, ZB], u: [1, 0, 0], v: [0, Math.sin(sl), -Math.cos(sl)] }), () => {
@@ -165,8 +187,8 @@ function shell(m) {
 
   // ---- Welds ------------------------------------------------------------------------
   const wi = planPoints(WALL - 0.001, 16, 90);
-  m.weld(wi.map(([x, z]) => [x, roofY(z) - 0.002, z]), [0, 1, 0], 0.011);
-  m.weld([[-wB + 0.01, YR - 0.004, ZB], [wB - 0.01, YR - 0.004, ZB]], [0, 1, 0.1], 0.011);
+  m.weld(wi.map(([x, z]) => [x, roofY(z) - 0.001, z]), [0, 1, 0], 0.015);
+  m.weld([[-wB + 0.01, YR - 0.004, ZB], [wB - 0.01, YR - 0.003, ZB]], [0, 1, 0.1], 0.015);
 
   // Skirt over the turret race.
   const rr = m.segs(72, 16);
@@ -212,12 +234,12 @@ function wallFittings(m) {
   const pp = onWall(134 * DEG, 2.19);
   m.at(onto(pp.p, pp.n), () => {
     m.use(MAT.paintCast, () => m.lathe([[0.178, -0.012], [0.176, 0.020], [0.164, 0.032], [0.118, 0.034], [0.112, 0.074], [0.098, 0.086], [0.040, 0.088], [0.034, 0.080], [0, 0.080]], m.segs(36), { ch: 0.004 }));
-    m.boltCircle(0.146, 6, 0.014, 0.010, 'hex', 0.3, 0.033);
+    m.boltCircle(0.140, 6, 0.014, 0.010, 'hex', 0.3, 0.032);
   });
 
   // ---- Escape hatch, right rear: the biggest hole in the turret wall ------------------------
-  const eh = onWall(-129 * DEG, 2.205);
-  m.at(onto(eh.p, eh.n), () => {
+  const eh = onWall(-137.5 * DEG, 2.205);
+  m.at(onto(V.add(eh.p, V.mul(eh.n, -0.018)), eh.n), () => {
     m.use(MAT.paintCast, () => {
       m.lathe([[0.292, -0.030], [0.290, 0.012], [0.274, 0.022], [0.262, 0.022], [0.262, 0.012]], m.segs(44), { ch: 0.004 });
       m.lathe([[0.256, 0.0], [0.254, 0.030], [0.236, 0.044], [0, 0.048]], m.segs(44), { ch: 0.006 });
@@ -231,26 +253,31 @@ function wallFittings(m) {
     }
     m.lathe([[0.034, 0.044], [0.032, 0.058], [0.014, 0.064], [0, 0.064]], m.segs(18));
   });
-  if (m.detail < 2) handle(m, V.add(eh.p, V.add(V.mul(eh.n, 0.044), [0, 0.13, 0])), eh.n, V.norm(V.cross([0, 1, 0], eh.n)), 0.13, 0.038);
+  if (m.detail < 2) handle(m, V.add(eh.p, V.add(V.mul(eh.n, 0.026), [0, 0.13, 0])), eh.n, V.norm(V.cross([0, 1, 0], eh.n)), 0.13, 0.038);
 }
 
 /** Nebelkerzenwurfgerät 39: three 90 mm cups fanned on a bracket. */
 function smokeDischargers(m, s) {
-  const w = onWall(s * 52.5 * DEG, 2.385);        // just ahead of the vision slit, as on 231
+  // Crowding the vision slit, the bracket plate leading and the three tubes
+  // stepping aft as they climb: side and plan elevations, photographs 211 and 231.
+  const w = onWall(s * 55 * DEG, 2.385);
   const out = w.n, fwd = V.norm(V.cross(s > 0 ? out : V.mul(out, -1), [0, 1, 0]));
   const F = fwd[2] > 0 ? fwd : V.mul(fwd, -1);
   // Bracket plate and its arm.
-  m.at(onto(w.p, out), () => {
-    m.plate(roundRect(0, -0.02, 0.120, 0.215, 0.012, 2), 0.010, { back: false });
-    for (const [x, y] of [[-0.042, 0.065], [0.042, 0.065], [-0.042, -0.105], [0.042, -0.105]]) m.at({ p: [x, y, 0.010] }, () => m.bolt(0.010, 0.008));
-    m.at({ p: [0, -0.015, 0.045] }, () => m.box(0.030, 0.180, 0.072));
+  m.at(onto(V.add(w.p, V.mul(F, 0.045)), out), () => {
+    m.plate(roundRect(0, -0.02, 0.100, 0.250, 0.012, 2), 0.010, { back: false });
+    for (const [x, y] of [[-0.034, 0.085], [0.034, 0.085], [-0.034, -0.125], [0.034, -0.125]]) m.at({ p: [x, y, 0.010] }, () => m.bolt(0.010, 0.008));
   });
-  const base = V.add(w.p, V.mul(out, 0.092));
-  [[52, 0.066], [32, -0.012], [12, -0.088]].forEach(([el, dy], i) => {
+  m.at(onto(w.p, out), () => {
+    m.at({ p: [0, -0.015, 0.040] }, () => m.box(0.090, 0.022, 0.072));
+    m.at({ p: [0, -0.015, 0.076] }, () => m.box(0.115, 0.205, 0.012, { ch: 0.003 }));
+  });
+  const base = V.add(w.p, V.mul(out, 0.122));
+  [[50, 0.066, -0.046], [30, -0.012, 0], [11, -0.090, 0.040]].forEach(([el, dy, df], i) => {
     const e = el * DEG;
-    const flat = V.norm(V.add(V.mul(out, 1), V.mul(F, -0.10)));
+    const flat = V.norm(V.add(V.mul(out, 0.95), V.mul(F, 0.36)));
     const d = V.norm(V.add(V.mul(flat, Math.cos(e)), [0, Math.sin(e), 0]));
-    const p = V.add(base, [0, dy, 0]);
+    const p = V.add(V.add(base, V.mul(F, df)), [0, dy, 0]);
     m.at(onto(p, d, F), () => {
       m.use(MAT.paint, () => {
         m.lathe([[0, -0.018], [0.036, -0.018], [0.0475, 0.004], [0.0475, 0.142], [0.0505, 0.146], [0.0505, 0.160], [0.0455, 0.160], [0.0455, 0.02], [0, 0.02]], m.segs(22), { ch: 0.0015 });
@@ -461,7 +488,7 @@ export function buildLoaderLid(detail) {
       if (detail < 2) m.at({ p: [0, 0, 0.024] }, () => m.plate(roundRect(0, 0, LOADER.w - 0.12, LOADER.d - 0.12, 0.065, 6), 0.007, { back: false, ch: 0.005 }));
     });
     if (detail === 2) return;
-    for (const x of [-0.155, 0.155]) {                                 // local -y is forward
+    for (const x of [-0.098, 0.098]) {                                 // local -y is forward
       m.at({ p: [x, -0.150, 0.036] }, () => m.box(0.056, 0.235, 0.022, { ch: 0.005 }));
       m.at({ p: [x, -(LOADER.d / 2 + 0.030), 0.026], ry: 90 * DEG }, () => m.at({ p: [0, 0, -0.040] }, () => m.cyl(0.024, 0, 0.080, 18, { ch: 0.004 })));
       for (const yy of [-0.075, -0.150]) m.at({ p: [x, yy, 0.047] }, () => m.bolt(0.011, 0.008));
@@ -480,28 +507,28 @@ export function buildMantlet(detail) {
   const cy = L.trunnionY, HX = 0.782;
   const zF = 1.450;                                                     // flat face
   m.use(MAT.paintCast, () => {
-    // Cross-section up the vehicle: flat face, top and bottom rolling back round
-    // the trunnion axis so it clears the roof and the lower lip as it elevates.
-    const sec = [[1.188, -0.262], [1.300, -0.284], [1.375, -0.272], [1.428, -0.226], [zF, -0.160],
-      [zF, 0.170], [1.430, 0.232], [1.380, 0.272], [1.300, 0.288], [1.188, 0.276]];
-    // Extruded across the turret, ends eased. (u = -z, v = y, w = +x)
-    m.at(xf({ p: [-HX, cy, 0], u: [0, 0, 1], v: [0, 1, 0] }), () => void 0);
-    const nX = detail === 0 ? 22 : detail === 1 ? 8 : 2;
-    slabAcross(m, sec, cy, HX, nX);
+    // Section measured off the side elevation: chamfered back to the turret, a
+    // blunt ridge at its deepest, then a slow taper to the flat face.
+    const half = [[1.190, 0.168], [1.250, 0.193], [1.342, 0.260], [1.360, 0.2665], [1.378, 0.2655], [1.418, 0.2525], [1.436, 0.238], [1.446, 0.216], [zF, 0.190]];
+    const face = detail === 0 ? [0.14, 0.09, 0.045, 0] : detail === 1 ? [0] : [];
+    const sec = [...half.map(([z, y]) => [z, -y]), ...face.map((y) => [zF, -y]), ...face.slice(0, -1).reverse().map((y) => [zF, y]), ...half.slice().reverse()];
+    slabAcross(m, sec, cy, HX, detail === 0 ? 30 : detail === 1 ? 8 : 2);
 
-    // The raised centre: a broad round boss, cropped top and bottom by the casting.
-    const S = m.segs(72, 18);
-    const crop = (r, y) => Math.min(r, y);
-    const ring = (r, z, lim) => Array.from({ length: S }, (_, i) => {
-      const a = i / S * Math.PI * 2;
-      const s = Math.sin(a), rr = Math.abs(s) > 1e-4 ? crop(r, lim / Math.abs(s)) : r;
-      return [Math.cos(a) * rr, cy + s * rr, z];
-    });
-    loftZ(m, [ring(0.392, zF - 0.012, 0.225), ring(0.386, zF + 0.012, 0.222), ring(0.366, zF + 0.034, 0.214), ring(0.318, zF + 0.056, 0.206), ring(0.286, zF + 0.066, 0.205)], [0]);
-    // Flange that the gun sleeve bolts up to.
+    // The swelling in the middle grows out of the face without a seam: every
+    // spoke starts on the slab's own surface and climbs to the machined ring.
+    const S = m.segs(96, 20), K = detail === 0 ? 12 : 4;
+    const slabZ = (y) => { const q = half.slice().reverse(); y = Math.abs(y); for (let i = 0; i < q.length - 1; i++) if (y <= q[i + 1][1]) { const [z0, y0] = q[i], [z1, y1] = q[i + 1]; return y <= y0 ? z0 : z0 + (z1 - z0) * (y - y0) / (y1 - y0); } return 1.36; };
+    const rings = Array.from({ length: K + 1 }, (_, k) => Array.from({ length: S }, (_, i) => {
+      const t = i / S * Math.PI * 2, s = Math.sin(t), r0 = Math.min(0.372, 0.2525 / Math.max(1e-4, Math.abs(s))), r1 = 0.236;
+      const u = k / K, r = r0 + (r1 - r0) * u, z0 = slabZ(r0 * s) - 0.0015;
+      const e = u * u * (3 - 2 * u) * 0.7 + u * 0.3 * u;
+      return [Math.cos(t) * r, cy + s * r, z0 + (1.503 - z0) * e];
+    }));
+    loftZ(m, rings);
+    // Bolted ring, then two steps down to the sleeve. Never wider than the casting.
     m.at({ p: [0, cy, 0] }, () => {
-      m.lathe([[0.300, zF + 0.040], [0.268, zF + 0.074], [0.262, zF + 0.112], [0.248, zF + 0.122], [0.206, zF + 0.126], [0.200, zF + 0.132]], m.segs(56, 14), { ch: 0.004 });
-      if (detail < 2) m.boltCircle(0.229, 8, 0.0155, 0.013, 'hex', 0.39, zF + 0.1245);
+      m.lathe([[0.2365, 1.500], [0.2365, 1.528], [0.232, 1.534], [0.203, 1.535], [0.201, 1.584], [0.196, 1.590], [0.189, 1.591], [0.187, 1.646], [0.182, 1.652], [0.176, 1.653]], m.segs(72, 16), { ch: 0.003 });
+      if (detail < 2) m.boltCircle(0.219, 8, 0.0135, 0.012, 'hex', 0.39, 1.5335);
     });
   });
   if (detail < 2) {
@@ -527,7 +554,7 @@ export function buildMantlet(detail) {
 }
 
 /** Where the mantlet's thick centre begins to fall back, and where it stops. */
-const WING0 = 0.545, WING1 = 0.665;
+const WING0 = 0.545, WING1 = 0.680;
 
 /** Extrude a (z, dy) section across X, with eased ends. */
 function slabAcross(m, sec, cy, hx, n) {
@@ -537,22 +564,23 @@ function slabAcross(m, sec, cy, hx, n) {
     const p = fn[(i + N - 1) % N], q = fn[i], c = V.dot(p, q);
     return c > 0.72 ? [V.norm(V.add(p, q)), V.norm(V.add(p, q))] : [p, q];
   });
-  const e = m.detail === 2 ? 0 : 0.012;
-  // Uniform spans, plus the two lines where the face breaks back to the wings.
-  const xs = [...new Set([...Array.from({ length: n + 1 }, (_, i) => -(hx - e) + 2 * (hx - e) * i / n), ...[-WING1, -WING0, WING0, WING1].filter(() => n > 2)])].sort((a, b) => a - b);
-  const zb = sec[0][0], zf = Math.max(...sec.map((q) => q[0]));
-  const set = (x) => 1 - 0.105 / (zf - zb) * Math.max(0, Math.min(1, (Math.abs(x) - WING0) / (WING1 - WING0)));
+  const e = m.detail === 2 ? 0 : 0.016;
+  // Uniform spans, with closer ones where the casting rolls back to its ends.
+  const fine = m.detail === 0 ? 12 : m.detail === 1 ? 3 : 0, extra = [];
+  for (let i = 0; i <= fine && fine; i++) { const x = WING0 + (WING1 - WING0) * i / fine; extra.push(x, -x); }
+  const xs = [...Array.from({ length: n + 1 }, (_, i) => -(hx - e) + 2 * (hx - e) * i / n).filter((x) => !fine || Math.abs(x) < WING0 - 0.01 || Math.abs(x) > WING1 + 0.01), ...extra].sort((a, b) => a - b);
+  const zb = sec[0][0], zf = Math.max(...sec.map((q) => q[0])), dep = 0.100 / (zf - zb);
+  const uw = (x) => Math.max(0, Math.min(1, (Math.abs(x) - WING0) / (WING1 - WING0)));
+  const set = (x) => { const u = uw(x); return 1 - dep * u * u * (3 - 2 * u); };
+  const dset = (x) => { const u = uw(x); return -dep * 6 * u * (1 - u) / (WING1 - WING0) * Math.sign(x); };
   const P = (x, i, k = 0) => {
     const z = zb + (sec[i][0] - zb) * set(x), c = [zb + 0.10, 0];
     return [x, cy + sec[i][1] + (c[1] - sec[i][1]) * k, z + (c[0] - z) * k];
   };
+  const lean = (v, x, i) => V.norm([-v[2] * (sec[i][0] - zb) * dset(x), v[1] * set(x), v[2]]);
   for (let a = 0; a < xs.length - 1; a++) for (let i = 0; i < N; i++) {
-    const j = (i + 1) % N, q = [P(xs[a], i), P(xs[a + 1], i), P(xs[a + 1], j), P(xs[a], j)];
-    // On the bevel itself, lean the normal the way the metal goes.
-    const xm = (xs[a] + xs[a + 1]) / 2, onBevel = Math.abs(xm) > WING0 && Math.abs(xm) < WING1;
-    const lean = (v) => (onBevel && v[2] > 0.2 ? V.norm([Math.sign(xm) * 0.55 * v[2], v[1], v[2]]) : v);
-    const ee = onBevel ? 0.12 : 0;
-    m.quad(...q, lean(nv[i][1]), lean(nv[i][1]), lean(nv[j][0]), lean(nv[j][0]), ee, ee, ee, ee);
+    const j = (i + 1) % N, A = xs[a], B = xs[a + 1];
+    m.quad(P(A, i), P(B, i), P(B, j), P(A, j), lean(nv[i][1], A, i), lean(nv[i][1], B, i), lean(nv[j][0], B, j), lean(nv[j][0], A, j));
   }
   for (const s of [-1, 1]) {
     const x0 = s * (hx - e), x1 = s * hx, nx = [s, 0, 0], k = 0.05;
@@ -671,10 +699,12 @@ function muzzleBrake(m, zM) {
     drum(0.430, 0.262, (t) => 0.046 + 0.028 * smooth(0, 0.55, t));     // rear chamber: its window narrows aft
     // The solid ring between the chambers.
     const ring = [];
+    ring.push([rO(0.268) - 0.0016, z(0.272)]);
     for (const d of [0.262, 0.250, 0.238, 0.226, 0.2155]) ring.push([rO(d), z(d)]);
+    ring.push([rO(0.210) - 0.0016, z(0.206)]);
     m.lathe(ring, S, { ch: 0 });
     drum(0.2155, 0.050, () => 0.071);
-    m.lathe([[0.122, z(0.050)], [0.1225, z(0.020)], [0.117, z(0.006)], [0.108, z(0.0005)], [0.066, z(0)], [0.060, z(0.003)], [0.0555, z(0.012)], [0.0555, z(0.051)]], S, { ch: 0.002 });
+    m.lathe([[0.1204, z(0.060)], [0.122, z(0.050)], [0.1225, z(0.020)], [0.117, z(0.006)], [0.108, z(0.0005)], [0.066, z(0)], [0.060, z(0.003)], [0.0555, z(0.012)], [0.0555, z(0.051)]], S, { ch: 0.002 });
   });
   // The faces the gas turns against. Between them there is nothing but air.
   m.use(MAT.soot, () => {

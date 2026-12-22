@@ -44,7 +44,11 @@ function grime([x, y, z], n) {
   const side = smooth(1.30, 1.60, Math.abs(x));
   g += side * (1 - smooth(1.15, 1.70, y)) * (0.42 + 0.20 * smooth(0, -2.6, z));
   g += (1 - smooth(1.2, 1.55, y)) * smooth(2.2, 3.0, z) * 0.30;
-  g += smooth(-2.45, -2.9, z) * (1 - smooth(0.9, 2.0, y)) * 0.40;
+  g += smooth(-2.45, -2.9, z) * (1 - smooth(0.75, 1.35, y)) * 0.34;
+  // The front mudguards and the glacis take what the front of the track throws up.
+  g += smooth(2.15, 2.7, z) * (1 - smooth(1.35, 1.55, y)) * (0.18 + 0.24 * smooth(0.55, 1.2, Math.abs(x)));
+  // A fan of splash behind each outer wheel, on the pannier side above it.
+  g += side * (1 - smooth(1.30, 1.72, y)) * 0.34 * Math.pow(0.5 + 0.5 * Math.sin((z + y * 0.9) * 6.09 + 0.8), 3);
   // Horizontal tops: boots, dust, dew.
   g += Math.max(0, n[1]) * 0.24;
   g += (noise3(x * 2.1, y * 2.1, z * 2.1) - 0.5) * 0.30;
@@ -52,7 +56,11 @@ function grime([x, y, z], n) {
 }
 /** Wheels were swapped about, and came out of the factory plain. */
 const plain = () => 0.12;
-const gearGrime = (p, n) => clamp01(0.55 + 0.25 * noise3(p[0] * 6, p[1] * 6, p[2] * 6) + 0.1 * n[2] * 0);
+/** Earth packs where a wheel has corners: inside the rim, and round the hub. */
+const gearGrime = (p) => {
+  const r = Math.hypot(p[0], p[1]), bump = (c, w) => Math.exp(-(((r - c) / w) ** 2));
+  return clamp01(0.47 + 0.46 * bump(0.318, 0.026) + 0.42 * bump(0.128, 0.022) + 0.26 * bump(0.395, 0.02) + 0.55 * (noise3(p[0] * 7, p[1] * 7, p[2] * 7) - 0.42));
+};
 const linkGrime = (p, n) => clamp01(0.44 - 0.42 * smooth(0.034, 0.041, p[1]) + (n[1] < -0.5 ? 0.06 : 0.12) + 0.2 * (noise3(p[0] * 9, p[1] * 9, p[2] * 9) - 0.5));
 
 // ---------------------------------------------------------------------------

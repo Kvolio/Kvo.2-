@@ -162,6 +162,19 @@ function heal(g, ao) {
     if (!left) break;
   }
   for (let i = 0; i < n; i++) if (bad[i]) ao[i] = 0.35;
+  // Eighty rays leave a grain that shows as creases on flat plate. Average each
+  // vertex with the neighbours that share its facing.
+  const N = g.attributes.normal, P = g.attributes.position;
+  for (let pass = 0; pass < 2; pass++) {
+    const acc = Float32Array.from(ao), w = new Float32Array(n).fill(1);
+    for (let i = 0; i < ix.length; i += 3) for (let k = 0; k < 3; k++) {
+      const q = ix[i + k], r = ix[i + (k + 1) % 3];
+      if (N.getX(q) * N.getX(r) + N.getY(q) * N.getY(r) + N.getZ(q) * N.getZ(r) < 0.96) continue;
+      const d = Math.hypot(P.getX(q) - P.getX(r), P.getY(q) - P.getY(r), P.getZ(q) - P.getZ(r)), k2 = 0.5 / (1 + d * 25);
+      acc[q] += ao[r] * k2; w[q] += k2; acc[r] += ao[q] * k2; w[r] += k2;
+    }
+    for (let i = 0; i < n; i++) ao[i] = acc[i] / w[i];
+  }
   return ao;
 }
 

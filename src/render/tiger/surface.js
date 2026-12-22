@@ -139,7 +139,10 @@ vGear = 1.0;
   float open = mix(0.16, 1.0, inb);
   vGear = mix(1.0, open * mix(0.42, 1.0, low), roofed * 0.92 + 0.08 * (1.0 - inb));
   // Offset the texture per instance, or 192 links wear identically.
-  vUvM += vec2(instanceMatrix[3].z * 3.71 + instanceMatrix[3].x, instanceMatrix[3].y * 2.93);
+  // By number, not by place: a link that moves must carry its own scars with it.
+  float id = float(gl_InstanceID);
+  vUvM += vec2(fract(id * 0.6180) * 7.0, fract(id * 0.7549) * 5.0);
+  vBase *= 0.84 + 0.32 * fract(id * 0.5698);
 }
 #else
 vUpN = normalize(normal).y;
@@ -180,11 +183,11 @@ const FRAG_COLOR = /* glsl */`
   if (vAux.z > 0.5) {
     vec3 q = vRest + 40.0;
     float w = vnoise(q * 0.9) - 0.5;
-    float a = vnoise(vec3(q.x * 0.80 + w * 1.6, q.y * 1.05 - q.z * 0.45, q.z * 1.25 + q.y * 0.35 + w * 1.4));
-    spray = 0.47 + (a - 0.5) * 1.65 + (vnoise(q * 3.1) - 0.5) * 0.34;
+    float a = vnoise(vec3(q.x * 1.35 + w * 1.8, q.y * 1.55 - q.z * 0.70, q.z * 1.75 + q.y * 0.55 + w * 1.6));
+    spray = 0.475 + (a - 0.5) * 2.1 + (vnoise(q * 4.7) - 0.5) * 0.42;
   }
-  spray += (gA.r - 0.5) * 0.26 + (gB.r - 0.5) * 0.18 + (gC.g - 0.5) * 0.16;
-  float green = smoothstep(0.40, 0.72, spray) * step(0.5, vAux.z) * uCamo;
+  spray += (gB.r - 0.5) * 0.14 + (gC.g - 0.5) * 0.20;
+  float green = smoothstep(0.44, 0.66, spray) * step(0.5, vAux.z) * uCamo;
   vec3 yel = uYellow * mix(vec3(0.84, 0.82, 0.78), vec3(1.15, 1.15, 1.16), gA.r);
   yel = mix(yel, yel * vec3(1.05, 0.99, 0.88), gB.r * 0.6);
   vec3 grn = uGreen * (0.80 + 0.44 * gB.r);
@@ -209,6 +212,18 @@ const FRAG_COLOR = /* glsl */`
   col = mix(col, vec3(0.155, 0.066, 0.030) * (0.7 + 0.7 * gC.g), rust * 0.72);
   tMetal *= 1.0 - rust * 0.8; tRough = mix(tRough, 0.92, rust);
 
+  // Metal polished by rolling contact is bright only where it touches, and
+  // ragged at the margin, with the dirt still black in the low places.
+  if (paint < 0.5 && vSurf.y > 0.82) {
+    float pol = smoothstep(0.36, 0.60, gC.g * 0.40 + gB.r * 0.42 + gC.b * 0.22);
+    col = mix(vec3(0.050, 0.043, 0.036), col, pol); tRough = mix(0.80, tRough, pol); tMetal = mix(0.35, tMetal, pol);
+  }
+  // Ash handles: grey, greasy where they are held, the grain running along them.
+  if (paint < 0.5 && vSurf.y < 0.01 && abs(vSurf.x - 0.82) < 0.006) {
+    float grain = vnoise(vRest * vec3(14.0, 260.0, 14.0)) * 0.6 + vnoise(vRest * vec3(30.0, 600.0, 30.0)) * 0.4;
+    col *= 0.62 + 0.62 * grain; col = mix(col, col * vec3(0.55, 0.50, 0.44), smoothstep(0.45, 0.75, gA.b * 0.6 + gB.r * 0.4));
+  }
+
   // ---- Wear -------------------------------------------------------------------
   // Paint wears before it chips: a run of edge that hands and boots find goes
   // pale and smooth, and only here and there is it knocked right through. The
@@ -217,26 +232,31 @@ const FRAG_COLOR = /* glsl */`
   float rub = paint * edge * smoothstep(0.22, 0.62, gB.r * 0.55 + gC.g * 0.35 + traffic * 0.25);
   col = mix(col, col * 1.16 + vec3(0.030, 0.027, 0.021), rub * 0.62);
   tRough -= rub * 0.13;
-  float bite = edge * (0.06 + 0.70 * traffic) + (gC.b - 0.5) * 0.60 + (gB.b - 0.5) * 0.52;
-  float chip = paint * smoothstep(0.50, 0.57, bite);
-  float open = paint * smoothstep(0.945, 0.975, gC.b * 0.62 + gA.b * 0.40);
+  vec4 gD = texture2D(uGrime, vUvM * 13.7 + 0.63);
+  float bite = edge * (0.02 + 0.62 * traffic) * (1.0 - 0.45 * tCast) + (gD.b - 0.5) * 0.66 + (gC.b - 0.5) * 0.36 + (gB.b - 0.5) * 0.30;
+  float chip = paint * smoothstep(0.50, 0.58, bite);
+  float open = paint * smoothstep(0.955, 0.985, gD.b * 0.62 + gA.b * 0.40);
   chip = max(chip, open * 0.55);
   float core = paint * smoothstep(0.68, 0.76, bite);
-  col = mix(col, vec3(0.135, 0.062, 0.032), chip * 0.62);      // red-oxide primer
-  col = mix(col, vec3(0.085, 0.078, 0.072), core);             // and steel under that
+  col = mix(col, vec3(0.098, 0.050, 0.030), chip * 0.60);      // red-oxide primer
+  col = mix(col, vec3(0.066, 0.056, 0.046), core);             // and steel under that
   tMetal = mix(tMetal, 0.65, core * 0.8); tRough = mix(tRough, 0.50, core * 0.7);
   tChip = chip;
 
   // ---- Weather ------------------------------------------------------------------
   float wall = smoothstep(0.35, 0.95, upright);
-  float dirtRun = wall * smoothstep(0.50, 0.95, run) * (0.30 + 0.70 * run2);
+  // Few and short: a run needs somewhere to start, so they hang below dirty places.
+  float dirtRun = wall * smoothstep(0.80, 0.98, run) * run2 * (0.20 + 0.80 * smoothstep(0.55, 0.85, gA.b));
   col *= 1.0 - dirtRun * vec3(0.30, 0.33, 0.36) * uDirt;
-  float paleRun = wall * smoothstep(0.66, 0.97, run2) * smoothstep(0.35, 0.75, gA.r);
+  float paleRun = wall * smoothstep(0.86, 0.99, run2) * smoothstep(0.55, 0.85, gA.r);
+  // Scuffs and handling, across the plate as much as down it.
+  float scuff = smoothstep(0.60, 0.90, gB.g * 0.45 + gA.r * 0.35 + gC.r * 0.30) * paint;
+  col = mix(col, col * 1.10 + vec3(0.018, 0.016, 0.012), scuff * 0.45);
   // Oil and handling: broad, dark, slightly glossy.
   float greasy = smoothstep(0.62, 0.95, gA.b) * (1.0 - wall * 0.5) * 0.30;
   col *= 1.0 - greasy * 0.40; tRough -= greasy * 0.22;
 
-  float settle = max(vUpN, 0.0) * 0.22 + (1.0 - vAux.y) * 0.34 + grime * 0.92 + paleRun * 0.10;
+  float settle = max(vUpN, 0.0) * 0.30 + pow(1.0 - vAux.y, 1.4) * 0.52 + grime * 0.92 + paleRun * 0.10;
   settle *= mix(0.62, 1.0, step(0.05, paint + vSurf.y));        // rubber sheds it
   float lit = step(0.010, vBase.r + vBase.g + vBase.b);           // a hole gathers no dust
   settle *= lit;
@@ -263,8 +283,8 @@ const FRAG_NORMAL = /* glsl */`
 {
   vec4 t1 = texture2D(uNormals, vUvM * 1.05);
   vec4 t2 = texture2D(uNormals, vUvM * 2.70 + 0.23);
-  vec2 rolled = (t1.rg - 0.5) * 0.36 + (t2.rg - 0.5) * 0.20;
-  vec2 sand = (t1.ba - 0.5) * 0.27 + (t2.ba - 0.5) * 0.31;
+  vec2 rolled = (t1.rg - 0.5) * 0.20 + (t2.rg - 0.5) * 0.10;
+  vec2 sand = (t1.ba - 0.5) * 0.15 + (t2.ba - 0.5) * 0.24;
   vec2 d = mix(rolled, sand, tCast) * uBump;
   // Paint has a thickness: chips have a lip.
   float e = tChip; d += vec2(dFdx(e), dFdy(e)) * 0.0;
@@ -317,6 +337,6 @@ export function tigerMaterial({ decal = null, size = 512, camo = 1 } = {}) {
         reflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.0, 0.55, tAO));
         reflectedLight.directSpecular *= smoothstep(0.0, 0.45, tAO);`);
   };
-  m.customProgramCacheKey = () => (decal ? 'tiger-decal-2' : 'tiger-surface-2');
+  m.customProgramCacheKey = () => (decal ? 'tiger-decal-3' : 'tiger-surface-3');
   return m;
 }

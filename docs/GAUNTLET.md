@@ -273,3 +273,25 @@ presentation 4/5. One critical error. The critic had the whole reference pack.
 
 The finding on rear-mudguard width is only partly answered and is left open for
 the next critic to measure again.
+
+### Rebuild, round 2 — history and proportion: 84/100, FAIL; 3D art and realism: 69/100, FAIL
+
+No critical historical error. Two critics, neither shown the code or the other's
+notes, both with the whole reference pack.
+
+| Finding | What was done |
+|---|---|
+| Turret side fronts cut vertical, slot behind the mantlet | cut to a blunt chevron at trunnion height, as on the side elevation and the cutaway |
+| Mantlet faceted, collar flared into a fin | one smooth casting; boss grows out of the face; collar steps down and is never wider than the casting |
+| Smoke dischargers square and level | moved aft, raked, stepped, bracket plate leading |
+| Exhaust flaps floating | hinged on the outlet rim, with counterweight |
+| Driver's visor | barrel-shaped upper shutter, wedge guides, flared sill down to the glacis |
+| Bow machine gun hollow and too wide | .36 m, thick mouth filled by the ball |
+| Feifel elbows, escape hatch, starter crank, jack, grilles, fillers, loader's hinges, cap crosses | moved or rebuilt against the plan and rear elevations |
+| Vertical streaks everywhere | cut back to a few short runs below dirty places; scuffs added |
+| Tracks, wheels, chips, wood, camouflage, dust | tracks darker with ragged polish, a different wear per link; dirt packs at rims and hubs; chips smaller; wood grained; sprayed patches legible |
+| Occlusion creases on flat plate | denser plates, bake smoothed between vertices that share a facing |
+| Wavy skirts, loose tool clamps, thin welds, smooth tow cables | straight sheet with single dents, clamps round the handles, heavier beads, six-strand rope |
+
+**Not done from this round:** framed end panels on the mantlet, extra stowage, and
+the front mudguards' thickness.
