@@ -603,6 +603,31 @@ export const VEHICLES = {
   famo: FAMO, sdkfz251: SDKFZ251, opel_blitz: OPEL_BLITZ,
 };
 
+// The specs above are written with the crew's right at +X. The world is
+// right-handed with forward along +Z, where the crew's right is -X, so every
+// left/right pair is swapped here, once. Shared tables are only turned once.
+{
+  const done = new Set();
+  const flip = (o, ...keys) => {
+    if (!o || done.has(o)) return;
+    done.add(o);
+    for (const k of keys) if (Array.isArray(o[k])) { o[k] = o[k].slice(); o[k][0] = -o[k][0]; }
+  };
+  for (const v of Object.values(VEHICLES)) {
+    for (const p of v.ARMOUR || []) flip(p, 'centre', 'normal', 'u', 'v');
+    for (const x of Object.values(v.COMPONENTS || {})) flip(x, 'pos');
+    for (const x of v.AMMO_RACKS || []) flip(x, 'pos');
+    for (const x of Object.values(v.STATIONS || {})) flip(x, 'seat', 'eye', 'eyeButtonedUp', 'eyeHeadOut');
+    for (const x of Object.values(v.HATCHES || {})) flip(x, 'pos');
+    for (const x of Object.values(v.COMPARTMENTS || {})) {
+      if (done.has(x) || !x.min || !x.max) continue;
+      done.add(x);
+      const lo = -x.max[0], hi = -x.min[0];
+      x.min = [lo, x.min[1], x.min[2]]; x.max = [hi, x.max[1], x.max[2]];
+    }
+  }
+}
+
 export const SOVIET_COMBAT = ['t34_43', 't70m', 'kv1s', 'su122', 'su152', 'su76m'];
 export const SOVIET_GUNS = ['zis3_atg', 'k53_atg', 'k52_aa'];
 export const GERMAN_COMBAT = ['pz4h', 'pz3m', 'stug3g'];

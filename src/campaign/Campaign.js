@@ -30,7 +30,7 @@ export const TANK_STATUS = {
 
 /** The company's Tiger, tracked across the whole campaign. */
 export class TankRecord {
-  constructor(callsign = 'Tiger 101', turmNummer = 'S13') {
+  constructor(callsign = 'Tiger 101', turmNummer = '313') {
     this.callsign = callsign;
     this.turmNummer = turmNummer;
     this.status = TANK_STATUS.OPERATIONAL;
@@ -74,7 +74,7 @@ export class Campaign {
 
     this.roster = Roster.create(this.rng, this.difficulty);
     this.logistics = new Logistics(this.rng, this.difficulty);
-    this.tank = new TankRecord('Tiger 101', 'S13');
+    this.tank = new TankRecord('Tiger 101', '313');
 
     this.missionIndex = 0;
     this.day = 1;                       // 5 July 1943 is day 1

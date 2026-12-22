@@ -54,12 +54,12 @@ export function localToWorld(vehicle, local, isDirection = false) {
 }
 
 /** A plate's centre and normal, accounting for turret rotation if it is a turret plate. */
-export function plateFrame(plate, turretAz) {
+export function plateFrame(plate, turretAz, spec = null) {
   if (!plate.onTurret || !turretAz) {
     return { centre: plate.centre, normal: plate.normal, u: plate.u, v: plate.v };
   }
   // Turret plates rotate about the turret ring centre, which is not the hull origin.
-  const ringZ = plate.ringZ ?? 0.35;
+  const ringZ = plate.ringZ ?? spec?.L?.turretCentreZ ?? 0;
   const rel = [plate.centre[0], plate.centre[1], plate.centre[2] - ringZ];
   const r = yaw(rel, turretAz);
   return {
@@ -122,7 +122,7 @@ export function traceArmour(vehicle, worldOrigin, worldDir, maxDist = 6000) {
   const az = vehicle.turretAz || 0;
 
   for (const p of spec.ARMOUR) {
-    const frame = plateFrame(p, az);
+    const frame = plateFrame(p, az, spec);
     const hit = rayPlate(o, d, frame, p.halfU, p.halfV);
     if (!hit || hit.t > maxDist) continue;
     // A plate can only be struck from its outward face.
@@ -161,7 +161,7 @@ export function hitAspect(vehicle, worldDir) {
   const a = Math.abs(ang);
   if (a <= 30) return 'front';
   if (a >= 150) return 'rear';
-  return ang > 0 ? 'right side' : 'left side';
+  return ang > 0 ? 'left side' : 'right side';   // +X is the crew's left
 }
 
 /**

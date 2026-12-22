@@ -128,7 +128,7 @@ function traceInterior(ctx, ev, spall, hit) {
     if (state && state.destroyed) continue;
     let cpos = comp.pos;
     if (comp.compartment === 'turret' || comp.compartment === 'cupola') {
-      const f = plateFrame({ centre: comp.pos, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az);
+      const f = plateFrame({ centre: comp.pos, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az, spec);
       cpos = f.centre;
     }
     const s = segBox(o, d, reach, cpos, comp.size);
@@ -150,7 +150,7 @@ function traceInterior(ctx, ev, spall, hit) {
     if (!st) continue;
     let p = st.seat;
     if (st.onTurret) {
-      const f = plateFrame({ centre: st.seat, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az);
+      const f = plateFrame({ centre: st.seat, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az, spec);
       p = f.centre;
     }
     // A seated crewman occupies roughly 0.55 x 1.05 x 0.45 m.
@@ -223,7 +223,7 @@ function distributeSpall(ctx, ev, spall, hit, scale) {
       p = (vehicle.commanderHeadOut ? st.eyeHeadOut : st.eyeButtonedUp) || st.seat;
     }
     if (st.onTurret) {
-      const f = plateFrame({ centre: p, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az);
+      const f = plateFrame({ centre: p, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az, spec);
       p = f.centre;
     }
 
@@ -267,7 +267,7 @@ function distributeSpall(ctx, ev, spall, hit, scale) {
     if (comp.hp > 100) continue;   // heavy assemblies shrug off splinters
     let cpos = comp.pos;
     if (comp.compartment === 'turret' || comp.compartment === 'cupola') {
-      const f = plateFrame({ centre: comp.pos, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az);
+      const f = plateFrame({ centre: comp.pos, normal: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], onTurret: true }, az, spec);
       cpos = f.centre;
     }
     const dist = Math.hypot(cpos[0] - entry[0], cpos[1] - entry[1], cpos[2] - entry[2]);

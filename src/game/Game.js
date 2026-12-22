@@ -357,7 +357,10 @@ export class Game {
     // Model, interior and LOD.
     this.tigerGroup = new THREE.Group();
     this.sceneRoot.add(this.tigerGroup);
-    this.tigerModel = buildTiger({ lod: 0 });
+    this.tigerModel = buildTiger({
+      lod: this.renderer.qualityName === 'low' ? 1 : 0,
+      turmNummer: this.campaign?.tank?.turmNummer || '313',
+    });
     this.tigerGroup.add(this.tigerModel);
     this.interiorModel = buildInterior({ lod: this.renderer.qualityName === 'low' ? 1 : 0 });
     this.tigerGroup.add(this.interiorModel);
@@ -471,13 +474,13 @@ export class Game {
       // Each man faces his own work: the gunner into his sight, the loader at
       // the breech and his ready rack, the hull crew forward.
       fig.rotation.y = role === 'loader' ? -0.45 : role === 'gunner' ? 0.18 : 0;
-      if (st.onTurret) this.interiorModel.add(fig);
+      if (st.onTurret) this.interiorModel.userData.turret.add(fig);
       else this.tigerGroup.add(fig);
       this.crewFigures[role] = fig;
     }
     // The commander's own body, visible when head-out from the outside.
     this.commanderBody = buildFigure({ kit: 'panzer', headOnly: true });
-    this.commanderBody.position.set(-0.46, 2.55, 0.12);
+    this.commanderBody.position.set(L.cupolaX, 2.55, L.cupolaZ);
     this.commanderBody.visible = false;
     this.tigerGroup.add(this.commanderBody);
   }
@@ -1072,7 +1075,7 @@ export class Game {
       case VIEW.HEAD_OUT: local = st.eyeHeadOut; fov = 75; break;
       case VIEW.BINOCULARS: local = st.eyeHeadOut; fov = 11; break;
       case VIEW.HATCH_OPEN: local = [st.eyeButtonedUp[0], st.eyeButtonedUp[1] + 0.18, st.eyeButtonedUp[2]]; fov = 68; break;
-      case VIEW.GUNNER_SIGHT: local = STATIONS.gunner.eye; fov = 25; break;
+      case VIEW.GUNNER_SIGHT: local = STATIONS.gunner.objective; fov = 25; break;
       default: local = st.eyeButtonedUp; fov = 55; break;
     }
 
@@ -1357,7 +1360,7 @@ export class Game {
       points.push({
         id: 'enter_commander',
         label: 'ENTER COMMANDER POSITION',
-        pos: new THREE.Vector3(-0.46, L.turretRoofY + 0.2, L.turretCentreZ + 0.12),
+        pos: new THREE.Vector3(L.cupolaX, L.turretRoofY + 0.2, L.cupolaZ),
         radius: 2.0,
       });
     }

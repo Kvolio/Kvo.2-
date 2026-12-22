@@ -24,7 +24,7 @@ const argOf = (name, fallback) => {
 
 const QUALITY = argOf('quality', 'high');
 const ONLY = argOf('only', null);
-const OUT = argOf('out', '/tmp/claude-0/-home-user-Kvo-2-/eb96fd6e-806a-5701-8f68-72cdf7f81a0e/scratchpad/gallery');
+const OUT = argOf('out', 'gallery-out');
 const W = Number(argOf('width', 1400));
 const H = Number(argOf('height', 900));
 
@@ -117,7 +117,7 @@ const TIGER = [
   ['tiger-05-running-gear', { pos: [4.2, 0.9, 1.5], at: [1.6, 0.6, 0], fov: 42 }],
   ['tiger-06-sprocket', { pos: [4.0, 1.1, 3.4], at: [1.5, 0.85, 2.7], fov: 34 }],
   ['tiger-07-mantlet-and-gun', { pos: [2.4, 2.6, 4.6], at: [0.2, 2.1, 1.6], fov: 40 }],
-  ['tiger-08-cupola', { pos: [-1.9, 3.8, 1.6], at: [-0.46, 2.9, 0.45], fov: 38 }],
+  ['tiger-08-cupola', { pos: [2.3, 3.8, 1.2], at: [0.55, 2.8, -0.35], fov: 38 }],
   ['tiger-09-engine-deck', { pos: [2.6, 4.2, -3.6], at: [0, 1.8, -2.2], fov: 45 }],
   ['tiger-10-glacis-detail', { pos: [1.6, 2.6, 5.2], at: [0, 1.6, 2.9], fov: 38 }],
   ['tiger-11-rear-plate', { pos: [0.6, 2.0, -7.0], at: [0, 1.4, -3.2], fov: 40 }],
@@ -127,17 +127,19 @@ const TIGER = [
 // ---------------------------------------------------------------- interior
 const INTERIOR = [
   ['interior-01-commander-forward', {
-    pos: [-0.46, 2.35, 0.1], at: [0, 2.1, 3.0], fov: 70, interior: true, hideDrum: true }],
+    pos: [0.55, 2.36, -0.42], at: [0.05, 2.0, 1.2], fov: 72, interior: true }],
   ['interior-02-breech', {
-    pos: [-0.30, 2.25, -0.35], at: [0.1, 2.05, 1.0], fov: 65, interior: true, hideDrum: true }],
+    pos: [-0.35, 2.34, -0.75], at: [0.05, 2.05, 0.8], fov: 65, interior: true }],
   ['interior-03-gunner-station', {
-    pos: [0.35, 2.25, 0.2], at: [-0.36, 2.10, 0.95], fov: 60, interior: true, hideDrum: true }],
+    pos: [0.62, 2.34, -0.10], at: [0.45, 2.05, 0.9], fov: 68, interior: true }],
   ['interior-04-loader-side', {
-    pos: [-0.5, 2.2, 0.3], at: [1.0, 1.95, 0.8], fov: 65, interior: true, hideDrum: true }],
+    pos: [0.45, 2.36, -0.30], at: [-1.0, 1.75, 0.45], fov: 68, interior: true }],
   ['interior-05-hull-stations', {
-    pos: [0, 1.9, 0.6], at: [0, 1.35, 2.9], fov: 72, interior: true, hideDrum: true }],
+    pos: [0, 1.66, 0.70], at: [0, 1.25, 2.2], fov: 78, interior: true }],
   ['interior-06-cupola-from-below', {
-    pos: [-0.46, 2.05, 0.12], at: [-0.46, 3.0, 0.12], fov: 70, interior: true, hideDrum: true }],
+    pos: [0.50, 2.20, -0.50], at: [0.55, 3.0, -0.38], fov: 78, interior: true }],
+  ['interior-07-through-the-slit', {
+    pos: [0.55, 2.714, -0.395], at: [0.55, 2.714, 10], fov: 60, interior: true }],
 ];
 
 // ---------------------------------------------------------------- world
