@@ -78,7 +78,9 @@ await page.evaluate(() => {
     cam.updateProjectionMatrix();
     cam.position.set(hold.pos[0], hold.pos[1], hold.pos[2]);
     cam.lookAt(hold.at[0], hold.at[1], hold.at[2]);
-    this.renderer.setInteriorLighting(!!hold.interior, cam.position, true);
+    const lamp = this.interiorModel?.userData.turretLamp?.getWorldPosition(cam.position.clone());
+    if (lamp) lamp.y -= 0.12;
+    this.renderer.setInteriorLighting(!!hold.interior, lamp || cam.position, true);
   };
 });
 

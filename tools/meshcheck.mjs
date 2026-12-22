@@ -3,10 +3,11 @@
 //   node tools/meshcheck.mjs
 import * as THREE from 'three';
 import { authorTiger } from '../src/render/tiger/index.js';
+import { authorInterior } from '../src/render/tiger/interior.js';
 
 let bad = 0;
 for (const detail of [0, 1, 2]) {
-  const parts = authorTiger(detail);
+  const parts = { ...authorTiger(detail), ...(detail < 2 ? authorInterior(detail) : {}) };
   let total = 0;
   for (const [name, { geometry: g, count = 1 }] of Object.entries(parts)) {
     const p = g.attributes.position, n = g.attributes.normal, ix = g.index;

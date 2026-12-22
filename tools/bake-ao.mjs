@@ -19,6 +19,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { authorTiger, spareLinks, PART_ORDER } from '../src/render/tiger/index.js';
+import { authorInterior, INTERIOR_ORDER, FITTINGS, roundLayout } from '../src/render/tiger/interior.js';
 import { wheelLayout, trackPath, sampleTrack } from '../src/render/tiger/gear.js';
 import { L } from '../src/data/tiger1h.js';
 
@@ -207,11 +208,23 @@ function scene(lod) {
   const both = (r) => { const o = new Float32Array(r.length * 2); o.set(r); for (let i = 0; i < r.length; i += 9) { o.set(r.subarray(i, i + 3), r.length + i); o.set(r.subarray(i + 6, i + 9), r.length + i + 3); o.set(r.subarray(i + 3, i + 6), r.length + i + 6); } return o; };
   const all = new BVH(join(hullSet, turretSet, feifel, ...track.map(both)));
 
+  // Indoors nothing sees the sky: a short reach, so corners darken and open
+  // walls do not. The moving pieces only shade themselves.
+  const inside = lod < 2 ? authorInterior(lod) : {};
+  let room = null;
+  if (lod < 2) {
+    const list = ['iTurret', 'iCupola', 'iGun', 'iBreech', 'iHull', 'iSeat'].map((k) => [inside[k].geometry, T(inside[k].pivot)]);
+    for (const at of Object.values(roundLayout())) for (const p of at) list.push([inside.iRound.geometry, T(p)]);
+    for (const k of ['iElev', 'iTrav']) list.push([inside[k].geometry, T(FITTINGS[k].at)]);
+    room = new BVH(soup(list));
+  }
+
   const self = {};
   const setup = (name) => {
-    const p = parts[name], g = p.geometry;
+    const p = parts[name] || inside[name], g = p.geometry;
+    if (inside[name] && p.group !== 'free') return { g, m: T(p.pivot), bvh: room, reach: 0.55, ground: false };
     // Instanced parts: only what the part does to itself. The shader adds the rest.
-    if (['wheel', 'sprocket', 'idler', 'link'].includes(p.group)) {
+    if (['wheel', 'sprocket', 'idler', 'link', 'free'].includes(p.group)) {
       const I = new THREE.Matrix4();
       return { g, m: I, bvh: self[name] || (self[name] = new BVH(soup([[g, I]]))), reach: 0.30, ground: false };
     }
@@ -228,8 +241,9 @@ if (!isMainThread) {
   });
 } else {
   const t0 = Date.now(), CHUNK = 3000, jobs = [], results = {};
-  const geos = [0, 1, 2].map((lod) => authorTiger(lod));
-  geos.forEach((parts, lod) => PART_ORDER.forEach((name) => {
+  const geos = [0, 1, 2].map((lod) => ({ ...authorTiger(lod), ...(lod < 2 ? authorInterior(lod) : {}) }));
+  const names = (lod) => (lod < 2 ? [...PART_ORDER, ...INTERIOR_ORDER] : PART_ORDER);
+  geos.forEach((parts, lod) => names(lod).forEach((name) => {
     const n = parts[name].geometry.attributes.position.count;
     results[`${lod}/${name}`] = new Float32Array(n);
     for (let from = 0; from < n; from += CHUNK) jobs.push({ id: jobs.length, lod, name, from, to: Math.min(n, from + CHUNK) });
@@ -249,7 +263,7 @@ if (!isMainThread) {
     }
   });
   const chunks = [], index = {}; let at = 0;
-  geos.forEach((parts, lod) => PART_ORDER.forEach((name) => {
+  geos.forEach((parts, lod) => names(lod).forEach((name) => {
     const g = parts[name].geometry, ao = heal(g, results[`${lod}/${name}`]);
     const ix = g.index.array, out = new Uint8Array(ix.length);
     for (let i = 0; i < ix.length; i++) out[i] = Math.round(Math.max(0, Math.min(1, ao[ix[i]])) * 255);

@@ -27,15 +27,16 @@ const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: fals
       sky = mix(sky, vec3(1.05,1.03,1.0), c*0.75);
       sky += vec3(1.0,0.86,0.62)*(pow(max(dot(v,sun),0.),350.)*18. + pow(max(dot(v,sun),0.),6.)*0.16);
       vec3 g = vec3(0.235,0.200,0.140);
-      vec3 far = mix(vec3(0.30,0.33,0.20), vec3(0.55,0.60,0.62), 0.45);
-      vec3 col = y < 0. ? mix(far, g, smoothstep(0.,-0.10,y)) : sky;
+      vec3 far = vec3(0.60,0.66,0.68); sky = mix(far, sky, smoothstep(0.0, 0.10, y));
+      float hill = 0.010 + 0.012*n(vec2(atan(v.x,v.z)*5., 3.)) + 0.004*n(vec2(atan(v.x,v.z)*60., 9.)); sky = mix(mix(vec3(0.20,0.25,0.15), far, 0.55), sky, smoothstep(hill, hill+0.002, y));
+      vec3 col = y < 0. ? mix(mix(vec3(0.20,0.25,0.15), far, 0.55), g, smoothstep(0.,-0.10,y)) : sky;
       gl_FragColor = vec4(col,1.); }` });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 32), skyMat); scene.add(sky);
 const pm = new THREE.PMREMGenerator(r); const envScene = new THREE.Scene(); envScene.add(sky.clone());
 scene.environment = pm.fromScene(envScene, 0.02, 0.1, 1000).texture;
 const sun = new THREE.DirectionalLight(0xfff0d8, 4.1); sun.position.copy(sunDir).multiplyScalar(30);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); const sc = sun.shadow.camera; sc.left = sc.bottom = -6.5; sc.right = sc.top = 6.5; sc.near = 5; sc.far = 60;
-sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; scene.add(sun);
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.022; sun.shadow.radius = 2.2; scene.add(sun);
 
 // Ground: a dry road.
 {
@@ -44,13 +45,14 @@ sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 9000; i++) { const x = rnd() * S, y = rnd() * S, k = rnd(); g.globalAlpha = 0.05 + rnd() * 0.12; g.fillStyle = k < .5 ? '#6d5a40' : '#a8977a'; g.beginPath(); g.ellipse(x, y, 2 + rnd() * 26, 1 + rnd() * 12, rnd() * 3, 0, 7); g.fill(); }
   for (let i = 0; i < 26000; i++) { g.globalAlpha = 0.25 + rnd() * 0.4; g.fillStyle = rnd() < .55 ? '#54452f' : '#b9a98c'; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1 + rnd() * 2); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(24, 24); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const geo = new THREE.PlaneGeometry(140, 140, 200, 200); const p = geo.attributes.position;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(140, 140); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const geo = new THREE.PlaneGeometry(800, 800, 400, 400); const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const d = Math.hypot(x, y); p.setZ(i, d > 5 ? 0.05 * Math.sin(x * 0.7) * Math.cos(y * 0.6) * Math.min(1, (d - 5) / 6) : 0); }
   geo.computeVertexNormals();
-  const gm = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 1, envMapIntensity: 0.6 })); gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm); window.__ground = gm;
+  const gm = new THREE.Mesh(geo, (() => { const mm = new THREE.MeshStandardMaterial({ map: t, roughness: 1, envMapIntensity: 0.6 }); mm.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = position.xy;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vG; float gh(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); } float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+1.),f.x),f.y); }').replace('#include <map_fragment>', `#include <map_fragment>
+ float gr = gn(vG*.35)*.5+gn(vG*1.3)*.3+gn(vG*5.)*.2; float off = smoothstep(2.6, 5.5, abs(vG.x)); float bl = gn(vG*vec2(38.,14.))*.6+gn(vG*vec2(90.,40.))*.4; vec3 grass = mix(vec3(.080,.095,.032), vec3(.255,.225,.095), bl*.7+gr*.4); diffuseColor.rgb = mix(diffuseColor.rgb*(.80+.35*gr), grass, smoothstep(.40,.60, gr*.7+off*.55-.12+bl*.12)); float rut = smoothstep(.42,.30,abs(abs(vG.x)-1.41))*.25; diffuseColor.rgb *= 1.-rut*(.6+.4*gn(vec2(vG.x*3.,vG.y*7.6)));`); }; return mm; })()); gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; scene.add(gm); window.__ground = gm;
 }
-scene.fog = new THREE.Fog(0x9aa5a6, 40, 180);
+scene.fog = new THREE.Fog(0x8d9a8c, 45, 390);
 
 await loadTigerBake();
 const t0 = performance.now();
@@ -66,8 +68,8 @@ const SHOTS = {
   heroR: { p: [-5.8, 1.9, 8.2], t: [-0.2, 1.35, 0.7], f: 40 },
   front: { p: [0.0, 1.9, 14], t: [0, 1.45, 0], f: 20 },
   side: { p: [17, 1.9, 0.9], t: [0, 1.45, 0.9], f: 26 },
-  rear: { p: [4.6, 3.0, -8.6], t: [0, 1.35, -0.6], f: 34 },
-  rearLow: { p: [-3.4, 1.5, -7.6], t: [0, 1.3, -1.4], f: 34 },
+  rear: { p: [4.6, 3.0, -8.6], t: [0, 1.35, -0.6], f: 34, sun: [0.75, 0.8, -0.35], k: 0.9 },
+  rearLow: { p: [-3.4, 1.5, -7.6], t: [0, 1.3, -1.4], f: 34, sun: [-0.8, 0.7, -0.4], k: 0.9 },
   high: { p: [5.5, 8.2, 6.5], t: [0, 1.5, 0.2], f: 34 },
   deck: { p: [3.4, 5.2, -5.6], t: [0, 1.8, -1.3], f: 34 },
   roof: { p: [3.0, 5.4, 2.6], t: [0.05, 2.5, -0.1], f: 34 },
@@ -81,7 +83,7 @@ const SHOTS = {
   cupola: { p: [2.6, 3.7, 1.1], t: [0.5, 2.75, -0.35], f: 26 },
   nose: { p: [0.9, 1.4, 6.2], t: [0, 1.05, 2.9], f: 30 },
   deck2: { p: [2.6, 4.2, -3.6], t: [0.7, 1.8, -1.75], f: 30 },
-  plan: { p: [0, 30, 0.4], t: [0, 0, 0.401], f: 18 },
+  plan: { p: [0, 34, 0.95], t: [0, 0, 0.951], f: 18 },
   visor: { p: [1.4, 2.0, 4.4], t: [0.3, 1.6, 2.3], f: 26 },
   // Shaded sides, with the sun brought round behind the camera and softened.
   rearLit: { p: [-2.6, 2.3, -8.4], t: [0, 1.25, -1.6], f: 30, sun: [-0.45, 0.8, -0.75], k: 0.7 },

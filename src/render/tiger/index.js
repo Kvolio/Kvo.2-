@@ -49,6 +49,8 @@ function grime([x, y, z], n) {
   g += smooth(2.15, 2.7, z) * (1 - smooth(1.35, 1.55, y)) * (0.18 + 0.24 * smooth(0.55, 1.2, Math.abs(x)));
   // A fan of splash behind each outer wheel, on the pannier side above it.
   g += side * (1 - smooth(1.30, 1.72, y)) * 0.34 * Math.pow(0.5 + 0.5 * Math.sin((z + y * 0.9) * 6.09 + 0.8), 3);
+  // And above the guards it thins out over half a metre, not at the skirt line.
+  g += side * (1 - smooth(1.30, 1.84, y)) * 0.34;
   // Horizontal tops: boots, dust, dew.
   g += Math.max(0, n[1]) * 0.24;
   g += (noise3(x * 2.1, y * 2.1, z * 2.1) - 0.5) * 0.30;
@@ -161,9 +163,9 @@ function analyticAO(parts) {
  * them. Corner order survives small floating-point differences between browsers;
  * the order of merged vertices would not.
  */
-export function applyAO(parts, bytes, index, lod) {
+export function applyAO(parts, bytes, index, lod, order = PART_ORDER) {
   let used = 0;
-  for (const name of PART_ORDER) {
+  for (const name of order) {
     const e = index[`${lod}/${name}`], p = parts[name];
     if (!e || !p) continue;
     const g = p.geometry;
@@ -281,6 +283,18 @@ onWall.exact = (a, y, proud) => {
 // ---------------------------------------------------------------------------
 //  Build
 // ---------------------------------------------------------------------------
+/** A link that has never been run on: the same shape, none of it polished. */
+const spares = new WeakMap();
+function spareGeometry(g) {
+  if (spares.has(g)) return spares.get(g);
+  const o = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, k === 'aColor' || k === 'aSurf' ? a.clone() : a);
+  o.setIndex(g.index); o.boundingSphere = g.boundingSphere; o.boundingBox = g.boundingBox;
+  const C = o.attributes.aColor, S = o.attributes.aSurf;
+  for (let i = 0; i < C.count; i++) if (S.getY(i) > 0.82) { C.setXYZ(i, 0.21, 0.19, 0.17); S.setXYZW(i, 0.62, 0.5, 0, 1); }
+  spares.set(g, o);
+  return o;
+}
 let shared = null;
 const surface = () => (shared || (shared = tigerMaterial()));
 
@@ -385,7 +399,7 @@ export function buildTiger(opts = {}) {
   }
   if (lod < 2) {
     const sp = spareLinks();
-    const m = new THREE.InstancedMesh(parts.link.geometry, mat, sp.length);
+    const m = new THREE.InstancedMesh(spareGeometry(parts.link.geometry), mat, sp.length);
     sp.forEach((x, i) => m.setMatrixAt(i, x));
     m.name = 'spareTrack'; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     root.add(m);

@@ -295,3 +295,24 @@ notes, both with the whole reference pack.
 
 **Not done from this round:** framed end panels on the mantlet, extra stowage, and
 the front mudguards' thickness.
+
+### Rebuild, round 3 — history and proportion: 80.5/100, FAIL; 3D art and realism: 77/100, FAIL
+
+New critics, no critical historical error. The history score is lower than round 2
+because this critic measured parts the earlier ones had not.
+
+| Finding | What was done |
+|---|---|
+| Idler .60 m and 5 cm too high | .70 m, lowered, as the side elevation draws it. (.60 m was a real 1943 change; the supplied drawing takes precedence) |
+| Feifel hoses merged into one | two equal .14 m hoses a side, slanting flange, joints at the deck edge, elbows one above the other into an upright flange |
+| Mantlet ends cut away, boss melted into the face | flat bar to square ends, framed end strips, separate boss with chamfered shoulders |
+| Ventilator dome missing under the gun | added |
+| Upright lifting eyes nobody can source | removed; low block at the rear as in plan |
+| Trunnion bosses, side and front mudguards, escape hatch, cyclone cones | moved or resized to the drawing |
+| Camouflage edges like digital noise | soft edge of varying width, speckle cut to a trace |
+| Facets on barrel, shields, brake, drums | two to three times the segments |
+| Dirt changing at the skirt line, planks on the nose, clean exhausts, brown rubber, repeated number damage, plain shovel, loose cable eyes, dark corner by the front mudguards | done |
+| Horizon and sand | the studio is now a field with a cart track |
+
+**Not done from this round:** per-panel oil and rain streaks, and scratches specific
+to where the crew climb.

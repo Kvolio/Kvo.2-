@@ -72,8 +72,8 @@ export const L = {
   firstWheelZ: 1.935,       // eight stations at 0.516 m from here aft
   sprocketDia: 0.84,
   sprocketY: 0.70, sprocketZ: 2.600,
-  idlerDia: 0.60,
-  idlerY: 0.60, idlerZ: -2.320, // set by the tensioner: makes 96 links of 130 mm fit
+  idlerDia: 0.70,          // off the 1:50 side elevation, which shows the larger pattern
+  idlerY: 0.55, idlerZ: -2.300, // set by the tensioner: makes 96 links of 130 mm fit
 
   // Turret. The ring sits at mid-length, not 0.35 m forward of it.
   turretRingY: 1.80,
@@ -147,7 +147,7 @@ function plate(id, label, thickness, centre, normal, halfU, halfV, opt = {}) {
 }
 
 /** Centre of the bow machine gun's ball mount. */
-const BOW_MG = { x: -0.51, y: 1.575 };
+export const BOW_MG = { x: -0.51, y: 1.575 };
 
 // ---------------------------------------------------------------------------
 //  ARMOUR ARRAY

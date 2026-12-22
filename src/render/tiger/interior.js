@@ -19,7 +19,7 @@ import { L, STATIONS, AMMO_RACKS, BOW_MG } from '../../data/tiger1h.js';
 const CZ = L.turretCentreZ;
 const RI = L.turretRadius - 0.082;                 // inside of the wall
 const ZF = L.turretFrontZ - 0.09;                  // inside of the front
-const ROOF_IN = L.turretRoofY - 0.027;
+const ROOF_IN = L.turretRoofY - 0.034;      // just under the armour's own inner face
 const FLOOR = L.turretFloorY;
 const HULL_IN = L.hullRoofY - 0.028;
 const FIRE = -1.02;                                // firewall
@@ -34,8 +34,8 @@ export const INTERIOR_ORDER = ['iTurret', 'iCupola', 'iGun', 'iBreech', 'iHull',
 const col = (h) => [16, 8, 0].map((s) => { const c = ((h >> s) & 255) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const mk = (h, rough, metal, cast = 0.2, wear = 1) => ({ color: col(h), rough, metal, paint: 0, cast, wear });
 const PRIMER = mk(0x6e3527, 0.85, 0, 0.4);
-const GREY = mk(0x3d423f, 0.58, 0.25, 0.4);        // breech, gearbox, optics: dark grey-green
-const BLACK = mk(0x1b1b1a, 0.62, 0.2, 0.2);
+const GREY = mk(0x3d423f, 0.58, 0.16, 0.4);        // breech, gearbox, optics: dark grey-green
+const BLACK = mk(0x1b1b1a, 0.62, 0.12, 0.2);
 const BRASS = mk(0x9a7636, 0.34, 0.85, 0);
 const LEATHER = mk(0x3a2618, 0.72, 0, 0.5);
 const GREEN = mk(0x3e4a33, 0.7, 0.1, 0.3);
@@ -298,7 +298,7 @@ function buildTurretInside(detail) {
     m.use(MAT.steel, () => { for (const x of [-0.09, 0.09]) m.at({ p: [x, 0.02, 0.099] }, () => m.box(0.022, 0.040, 0.006, { ch: 0.001 })); });
   });
   // Escape hatch: the plug, its two hinges and the locking bar.
-  onWall(m, -129, 2.205, () => {
+  onWall(m, -137.5, 2.260, () => {
     m.plate(circ(0, 0, 0.262, 44), 0.010, { back: false, ch: 0.004 });
     m.at({ p: [0, 0, 0.010] }, () => m.plate(circ(0, 0, 0.226, 44), 0.026, { back: false, ch: 0.007 }));
     m.use(MAT.steel, () => {

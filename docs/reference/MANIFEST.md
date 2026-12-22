@@ -56,7 +56,7 @@ to reconstruct the configuration the evidence represents.
   hit many times. The damage is specific to that tank and must not be modelled
   as standard. Its value is the undamaged geometry underneath.
 - Turret numbers differ between photographs (211, 231, 12). The configuration
-  lock specifies **S13** for the vehicle being modelled; the photographs settle
+  lock specifies **313** for the vehicle being modelled; the photographs settle
   the *style, size and placement* of the numerals, not the digits.
 - `scale-model-plan-view.jpg` is a modeller's work, not a wartime photograph.
   It is a guide to layout and relative position, and is not evidence for detail.

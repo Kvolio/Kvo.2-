@@ -208,12 +208,12 @@ function wallFittings(m) {
   for (const s of [1, -1]) {
     const A = (deg) => s * deg * DEG;
     // ---- Trunnion plug, in the cheek ----------------------------------------------------
-    const tr = onWall(A(39.5), 2.172);
+    const tr = onWall(A(36.8), 2.172);
     m.at(onto(tr.p, tr.n), () => {
-      m.use(MAT.paintCast, () => m.lathe([[0.094, 0], [0.092, 0.012], [0.080, 0.018], [0.052, 0.018], [0.048, 0.010], [0, 0.010]], m.segs(30), { ch: 0.003 }));
+      m.use(MAT.paintCast, () => m.lathe([[0.092, -0.004], [0.090, 0.016], [0.082, 0.022], [0.066, 0.024], [0.062, 0.058], [0.054, 0.070], [0.038, 0.074], [0.036, 0.066], [0, 0.066]], m.segs(40), { ch: 0.003 }));
       if (m.detail < 2) for (let i = 0; i < 4; i++) {
         const a = i / 4 * Math.PI * 2 + 0.785;
-        m.use(MAT.void, () => m.at({ p: [Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0.0104] }, () => m.cyl(0.0075, 0, 0.0004, 10, { ch: 0 })));
+        m.use(MAT.void, () => m.at({ p: [Math.cos(a) * 0.021, Math.sin(a) * 0.021, 0.0664] }, () => m.cyl(0.0065, 0, 0.0004, 12, { ch: 0 })));
       }
     });
 
@@ -238,7 +238,7 @@ function wallFittings(m) {
   });
 
   // ---- Escape hatch, right rear: the biggest hole in the turret wall ------------------------
-  const eh = onWall(-137.5 * DEG, 2.205);
+  const eh = onWall(-137.5 * DEG, 2.260);
   m.at(onto(V.add(eh.p, V.mul(eh.n, -0.018)), eh.n), () => {
     m.use(MAT.paintCast, () => {
       m.lathe([[0.292, -0.030], [0.290, 0.012], [0.274, 0.022], [0.262, 0.022], [0.262, 0.012]], m.segs(44), { ch: 0.004 });
@@ -280,11 +280,11 @@ function smokeDischargers(m, s) {
     const p = V.add(V.add(base, V.mul(F, df)), [0, dy, 0]);
     m.at(onto(p, d, F), () => {
       m.use(MAT.paint, () => {
-        m.lathe([[0, -0.018], [0.036, -0.018], [0.0475, 0.004], [0.0475, 0.142], [0.0505, 0.146], [0.0505, 0.160], [0.0455, 0.160], [0.0455, 0.02], [0, 0.02]], m.segs(22), { ch: 0.0015 });
+        m.lathe([[0, -0.018], [0.036, -0.018], [0.0475, 0.004], [0.0475, 0.142], [0.0505, 0.146], [0.0505, 0.160], [0.0455, 0.160], [0.0455, 0.02], [0, 0.02]], m.segs(40), { ch: 0.0015 });
       });
       // The candle still sitting in it.
-      if (i !== 1) m.use(MAT.iron, () => m.lathe([[0.043, 0.02], [0.043, 0.128], [0.030, 0.138], [0, 0.138]], m.segs(18), { ch: 0.003 }));
-      m.at({ p: [0, 0, 0.055] }, () => m.pipe(0.0535, 0.047, -0.012, 0.012, 22, { ch: 0.0015 }));
+      if (i !== 1) m.use(MAT.iron, () => m.lathe([[0.043, 0.02], [0.043, 0.128], [0.030, 0.138], [0, 0.138]], m.segs(32), { ch: 0.003 }));
+      m.at({ p: [0, 0, 0.055] }, () => m.pipe(0.0535, 0.047, -0.012, 0.012, 40, { ch: 0.0015 }));
     });
     m.use(MAT.rubber, () => m.tube(spline([V.add(p, V.mul(d, -0.016)), V.add(p, V.add(V.mul(d, -0.055), [0, -0.012, 0])), V.add(w.p, V.add(V.mul(out, 0.018), [0, dy * 0.5 - 0.09, 0]))], 8), 0.0055, 5));
   });
@@ -325,13 +325,8 @@ function roofFittings(m) {
     m.use(MAT.glass, () => m.at({ p: [0, 0.044, 0.028] }, () => m.box(0.160, 0.058, 0.014)));
   });
 
-  // ---- Lifting eyes: three, where the crane hooks went -------------------------------------
-  for (const [x, z] of [[0.80, 0.52], [-0.835, 0.52], [0.02, -0.985]]) {
-    m.at({ p: [x, roofY(z) - 0.004, z], ry: Math.atan2(x, z - CZ) }, () => {
-      m.use(MAT.paintCast, () => m.at({ ry: 90 * DEG }, () => m.at({ p: [0, 0, -0.014] }, () => m.plate(
-        [[-0.058, 0], [0.058, 0], [0.044, 0.050], ...arc2(0, 0.050, 0.044, 0, Math.PI, 8).slice(1, -1), [-0.044, 0.050]], 0.028, { holes: [circle2(0, 0.048, 0.020, 14)], ch: 0.005, band: 0 }))));
-    });
-  }
+  // The low block at the tail of the roof that the plan elevation shows.
+  m.use(MAT.paintCast, () => m.at({ p: [0.02, YR + 0.008, -0.985] }, () => m.box(0.10, 0.030, 0.10, { ch: 0.006 })));
 
   // Slotted plugs that close the crane-bolt holes.
   for (const [x, z] of [[0.36, 0.44], [-0.24, 0.44], [0.10, -0.62], [-0.18, -0.20], [-0.30, -0.98]]) {
@@ -414,6 +409,8 @@ export function buildCupola(detail) {
       for (let i = 0; i < 5; i++) {
         const a0 = centres[i] + half, a1 = centres[i] + 72 * DEG - half;
         m.lathe([[r1, ys - sh], [r1, ys + sh]], m.segs(12, 4), { a0, a1, ch: 0 });
+        // A backing a millimetre inside, so no daylight finds the joints between arcs.
+        m.lathe([[r1 - 0.0014, ys - sh - 0.005], [r1 - 0.0014, ys + sh + 0.005]], m.segs(24, 4), { a0, a1, ch: 0 });
         // Slit cheeks, sill and lintel, splayed inward.
         const c0 = centres[i] - half, c1 = centres[i] + half, n = m.segs(6, 3);
         for (let k = 0; k < n; k++) {
@@ -505,26 +502,31 @@ export function buildLoaderLid(detail) {
 export function buildMantlet(detail) {
   const m = new Mesher({ detail });
   const cy = L.trunnionY, HX = 0.782;
-  const zF = 1.450;                                                     // flat face
+  const zF = 1.387;                                                     // flat face
   m.use(MAT.paintCast, () => {
-    // Section measured off the side elevation: chamfered back to the turret, a
-    // blunt ridge at its deepest, then a slow taper to the flat face.
-    const half = [[1.190, 0.168], [1.250, 0.193], [1.342, 0.260], [1.360, 0.2665], [1.378, 0.2655], [1.418, 0.2525], [1.436, 0.238], [1.446, 0.216], [zF, 0.190]];
-    const face = detail === 0 ? [0.14, 0.09, 0.045, 0] : detail === 1 ? [0] : [];
+    // The plan elevation settles it: a plain bar right across the turret, flat in
+    // front to its square ends, and standing on the middle of that a round boss
+    // with chamfered shoulders. Top and bottom roll back to clear roof and lip.
+    const half = [[1.190, 0.168], [1.250, 0.193], [1.342, 0.260], [1.358, 0.2665], [1.374, 0.2655], [1.384, 0.258], [zF, 0.246]];
+    const face = detail === 0 ? [0.18, 0.12, 0.06, 0] : detail === 1 ? [0] : [];
     const sec = [...half.map(([z, y]) => [z, -y]), ...face.map((y) => [zF, -y]), ...face.slice(0, -1).reverse().map((y) => [zF, y]), ...half.slice().reverse()];
     slabAcross(m, sec, cy, HX, detail === 0 ? 30 : detail === 1 ? 8 : 2);
 
-    // The swelling in the middle grows out of the face without a seam: every
-    // spoke starts on the slab's own surface and climbs to the machined ring.
-    const S = m.segs(96, 20), K = detail === 0 ? 12 : 4;
-    const slabZ = (y) => { const q = half.slice().reverse(); y = Math.abs(y); for (let i = 0; i < q.length - 1; i++) if (y <= q[i + 1][1]) { const [z0, y0] = q[i], [z1, y1] = q[i + 1]; return y <= y0 ? z0 : z0 + (z1 - z0) * (y - y0) / (y1 - y0); } return 1.36; };
-    const rings = Array.from({ length: K + 1 }, (_, k) => Array.from({ length: S }, (_, i) => {
-      const t = i / S * Math.PI * 2, s = Math.sin(t), r0 = Math.min(0.372, 0.2525 / Math.max(1e-4, Math.abs(s))), r1 = 0.236;
-      const u = k / K, r = r0 + (r1 - r0) * u, z0 = slabZ(r0 * s) - 0.0015;
-      const e = u * u * (3 - 2 * u) * 0.7 + u * 0.3 * u;
-      return [Math.cos(t) * r, cy + s * r, z0 + (1.503 - z0) * e];
-    }));
-    loftZ(m, rings);
+    // The boss. Bands are skinned one at a time so the shoulders stay crisp, with
+    // a small rolled edge between them.
+    const S = m.segs(112, 20);
+    const ring = (r, z, lim) => Array.from({ length: S }, (_, i) => {
+      const t = i / S * Math.PI * 2, s = Math.sin(t), rr = Math.min(r, lim / Math.max(1e-4, Math.abs(s)));
+      return [Math.cos(t) * rr, cy + s * rr, z];
+    });
+    loftZ(m, [ring(0.414, zF - 0.012, 0.257), ring(0.404, zF + 0.004, 0.2545), ring(0.398, zF + 0.012, 0.2535)]);
+    loftZ(m, [ring(0.398, zF + 0.012, 0.2535), ring(0.370, zF + 0.050, 0.247), ring(0.341, zF + 0.090, 0.239)]);
+    loftZ(m, [ring(0.341, zF + 0.090, 0.239), ring(0.336, zF + 0.0955, 0.2365), ring(0.328, zF + 0.099, 0.2335)]);
+    loftZ(m, [ring(0.328, zF + 0.099, 0.2335), ring(0.280, zF + 0.106, 0.2325), ring(0.2325, zF + 0.114, 0.2315)]);
+    // The framed strip at each end: a bar down either side of it.
+    if (detail < 2) for (const s of [-1, 1]) for (const [x, w] of [[0.612, 0.016], [0.768, 0.014]]) {
+      m.at({ p: [s * x, cy, zF + 0.004] }, () => m.box(w, 0.470, 0.016, { ch: 0.005 }));
+    }
     // Bolted ring, then two steps down to the sleeve. Never wider than the casting.
     m.at({ p: [0, cy, 0] }, () => {
       m.lathe([[0.2365, 1.500], [0.2365, 1.528], [0.232, 1.534], [0.203, 1.535], [0.201, 1.584], [0.196, 1.590], [0.189, 1.591], [0.187, 1.646], [0.182, 1.652], [0.176, 1.653]], m.segs(72, 16), { ch: 0.003 });
@@ -533,28 +535,28 @@ export function buildMantlet(detail) {
   });
   if (detail < 2) {
     // ---- The two objectives of the binocular TZF 9b, left of the gun ----------------------
-    for (const x of [0.409, 0.493]) {
+    for (const x of [0.452, 0.520]) {
       m.at({ p: [x, cy + 0.063, zF] }, () => {
-        m.use(MAT.paintCast, () => m.lathe([[0.030, 0.0005], [0.0205, 0.0008], [0.0165, -0.012]].map(([r, z]) => [r, z]), m.segs(20), { ch: 0 }));
-        m.use(MAT.void, () => m.at({ p: [0, 0, 0.0012] }, () => m.cyl(0.0175, 0, 0.0004, 20, { ch: 0 })));
-        m.use(MAT.glass, () => m.at({ p: [0, 0, 0.0016] }, () => m.cyl(0.0125, 0, 0.0004, 16, { ch: 0 })));
+        m.use(MAT.paintCast, () => m.lathe([[0.034, -0.002], [0.032, 0.014], [0.0215, 0.016], [0.0165, 0.002]], m.segs(28), { ch: 0.0015 }));
+        m.use(MAT.void, () => m.at({ p: [0, 0, 0.0008] }, () => m.cyl(0.0175, 0, 0.0004, 20, { ch: 0 })));
+        m.use(MAT.glass, () => m.at({ p: [0, 0, 0.0014] }, () => m.cyl(0.0150, 0, 0.0004, 16, { ch: 0 })));
       });
     }
-    m.use(MAT.paintCast, () => m.at({ p: [0.451, cy + 0.096, zF + 0.010], rx: -10 * DEG }, () => m.box(0.168, 0.008, 0.024)));
+    m.use(MAT.paintCast, () => m.at({ p: [0.486, cy + 0.104, zF + 0.010], rx: -10 * DEG }, () => m.box(0.168, 0.008, 0.024)));
     // ---- Coaxial MG 34, right of the gun ------------------------------------------------------
-    m.at({ p: [-0.453, cy + 0.063, zF] }, () => {
+    m.at({ p: [-0.478, cy + 0.063, zF] }, () => {
       m.use(MAT.paintCast, () => m.lathe([[0.058, 0], [0.055, 0.007], [0.036, 0.009], [0.030, -0.004]], m.segs(28), { ch: 0.002 }));
       m.use(MAT.void, () => m.at({ p: [0, 0, 0.0015] }, () => m.cyl(0.0315, 0, 0.0006, 22, { ch: 0 })));
       m.use(MAT.gunSteel, () => m.at({ p: [0, 0, -0.285] }, () => mg34(m)));
     });
     // Lifting-eye sockets on top of the casting, and foundry risers dressed back flush.
-    for (const x of [-0.50, 0.50]) m.at(onto([x, cy + 0.284, 1.33], [0, 1, 0.15]), () => m.bolt(0.020, 0.006, 'slot'));
+    for (const x of [-0.50, 0.50]) m.at(onto([x, cy + 0.253, 1.325], [0, 1, 0.15]), () => m.bolt(0.020, 0.006, 'slot'));
   }
   return m;
 }
 
 /** Where the mantlet's thick centre begins to fall back, and where it stops. */
-const WING0 = 0.545, WING1 = 0.680;
+const WING0 = 0.618, WING1 = 0.632;
 
 /** Extrude a (z, dy) section across X, with eased ends. */
 function slabAcross(m, sec, cy, hx, n) {
@@ -566,10 +568,10 @@ function slabAcross(m, sec, cy, hx, n) {
   });
   const e = m.detail === 2 ? 0 : 0.016;
   // Uniform spans, with closer ones where the casting rolls back to its ends.
-  const fine = m.detail === 0 ? 12 : m.detail === 1 ? 3 : 0, extra = [];
+  const fine = m.detail === 0 ? 4 : m.detail === 1 ? 3 : 0, extra = [];
   for (let i = 0; i <= fine && fine; i++) { const x = WING0 + (WING1 - WING0) * i / fine; extra.push(x, -x); }
   const xs = [...Array.from({ length: n + 1 }, (_, i) => -(hx - e) + 2 * (hx - e) * i / n).filter((x) => !fine || Math.abs(x) < WING0 - 0.01 || Math.abs(x) > WING1 + 0.01), ...extra].sort((a, b) => a - b);
-  const zb = sec[0][0], zf = Math.max(...sec.map((q) => q[0])), dep = 0.100 / (zf - zb);
+  const zb = sec[0][0], zf = Math.max(...sec.map((q) => q[0])), dep = 0.010 / (zf - zb);
   const uw = (x) => Math.max(0, Math.min(1, (Math.abs(x) - WING0) / (WING1 - WING0)));
   const set = (x) => { const u = uw(x); return 1 - dep * u * u * (3 - 2 * u); };
   const dset = (x) => { const u = uw(x); return -dep * 6 * u * (1 - u) / (WING1 - WING0) * Math.sign(x); };
@@ -616,7 +618,7 @@ export function buildBarrel(detail) {
   const m = new Mesher({ detail });
   const cy = L.trunnionY, zM = L.muzzleZ;
   m.at({ p: [0, cy, 0] }, () => {
-    const S = m.segs(48, 12);
+    const S = m.segs(96, 14);
     m.use(MAT.paint, () => {
       // Fixed sleeve, then the recoiling jacket stepping down twice to the tube.
       m.lathe([
@@ -638,7 +640,7 @@ export function buildBarrel(detail) {
 
 /** The double-baffle brake: two chambers with real openings through the sides. */
 function muzzleBrake(m, zM) {
-  const S = m.segs(44, 12);
+  const S = m.segs(64, 12);
   const z = (d) => zM - d;                                             // distance back from the face
   if (m.detail === 2) {
     m.lathe([[0.080, z(0.60)], [0.080, z(0.48)], [0.09, z(0.42)], [0.155, z(0.27)], [0.122, z(0.20)], [0.122, z(0.02)], [0.06, z(0)], [0, z(0)]], S, { ch: 0 });
@@ -653,11 +655,11 @@ function muzzleBrake(m, zM) {
     const t = smooth(0, 1, (d - PR[i][0]) / (PR[i + 1][0] - PR[i][0]));
     return PR[i][1] + (PR[i + 1][1] - PR[i][1]) * t;
   };
-  const cheek = (d) => 0.170 - 0.048 * smooth(0.268, 0.296, d);
+  const cheek = (d) => 0.170 - 0.048 * smooth(0.262, 0.350, d);
   /** One chamber: top and bottom shells, with a clear window through both cheeks. */
   const drum = (za, zb, half) => {
     // Same facets as the rings either side, or hairlines open between them.
-    const nT = m.detail === 0 ? 20 : 8, nA = S / 2;
+    const nT = m.detail === 0 ? 44 : 8, nA = S / 2;
     const rows = [];
     for (let i = 0; i <= nT; i++) {
       // Rows crowd toward the ends, where the window's corners turn.

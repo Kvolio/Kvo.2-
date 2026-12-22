@@ -139,10 +139,10 @@ export function buildSprocket(detail) {
   return m;
 }
 
-/** The idler: twin 600 mm steel rims on eight webs. */
+/** The idler: twin steel rims on eight webs. */
 export function buildIdler(detail) {
   const m = new Mesher({ detail });
-  const S = m.segs(52, 14), R = L.idlerDia / 2;
+  const S = m.segs(72, 16), R = L.idlerDia / 2;
   if (detail === 2) { m.cyl(R, -0.12, 0.12, S, { ch: 0 }); return m; }
   for (const s of [1, -1]) {
     m.at({ p: [0, 0, s * 0.118], ry: s > 0 ? 0 : Math.PI }, () => {
@@ -153,10 +153,10 @@ export function buildIdler(detail) {
         const holes = [];
         for (let i = 0; i < 8; i++) {
           const c = (i + 0.5) / 8 * Math.PI * 2, half = Math.PI / 8;
-          holes.push([...arc2(0, 0, 0.226, c - half + 0.10, c + half - 0.10, 4), ...arc2(0, 0, 0.128, c + half - 0.20, c - half + 0.20, 3)]);
+          holes.push([...arc2(0, 0, R - 0.074, c - half + 0.09, c + half - 0.09, 6), ...arc2(0, 0, 0.140, c + half - 0.20, c - half + 0.20, 3)]);
         }
-        m.at({ p: [0, 0, -0.014] }, () => m.plate(circle2(0, 0, R - 0.040, 48), 0.014, { holes, ch: 0.003, band: 0.006 }));
-        for (let i = 0; i < 8; i++) m.at({ rz: i / 8 * Math.PI * 2 }, () => m.at({ p: [0.176, 0, 0.010] }, () => m.box(0.150, 0.010, 0.034, { ch: 0.003 })));
+        m.at({ p: [0, 0, -0.014] }, () => m.plate(circle2(0, 0, R - 0.040, 72), 0.014, { holes, ch: 0.003, band: 0.006 }));
+        for (let i = 0; i < 8; i++) m.at({ rz: i / 8 * Math.PI * 2 }, () => m.at({ p: [(0.10 + R - 0.044) / 2, 0, 0.010] }, () => m.box(R - 0.144, 0.010, 0.034, { ch: 0.003 })));
         if (s > 0) {
           m.lathe([[0.118, 0.0], [0.114, 0.030], [0.098, 0.044], [0.092, 0.070], [0.070, 0.090], [0.030, 0.100], [0, 0.101]], m.segs(36), { ch: 0.004 });
           m.boltCircle(0.106, 8, 0.0105, 0.009, 'hex', 0.2, 0.036);

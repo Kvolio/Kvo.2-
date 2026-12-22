@@ -126,7 +126,7 @@ vRest = position + aRest; vSurf = aSurf; vAux = aAux; vBase = aColor.rgb * aColo
 vUvD = uv1;
 #endif
 vGear = 1.0;
-#ifdef USE_INSTANCING
+#if defined(USE_INSTANCING) && !defined(TIGER_INSIDE)
 {
   // Wheels and links sit under the sponsons among each other. What sky each one
   // sees depends on where in the running gear it is, so work that out here.
@@ -184,27 +184,32 @@ const FRAG_COLOR = /* glsl */`
     vec3 q = vRest + 40.0;
     float w = vnoise(q * 0.9) - 0.5;
     float a = vnoise(vec3(q.x * 1.35 + w * 1.8, q.y * 1.55 - q.z * 0.70, q.z * 1.75 + q.y * 0.55 + w * 1.6));
-    spray = 0.475 + (a - 0.5) * 2.1 + (vnoise(q * 4.7) - 0.5) * 0.42;
+    // The gun held close leaves a tight edge, held away a cloudy one.
+    spray = 0.475 + ((a - 0.5) * 1.9 + (vnoise(q * 4.7) - 0.5) * 0.26) * mix(0.75, 1.5, vnoise(q * 2.3 + 9.0));
   }
-  spray += (gB.r - 0.5) * 0.14 + (gC.g - 0.5) * 0.20;
-  float green = smoothstep(0.44, 0.66, spray) * step(0.5, vAux.z) * uCamo;
+  spray += (gB.r - 0.5) * 0.05 + (gC.g - 0.5) * 0.045;
+  float green = smoothstep(0.38, 0.70, spray) * step(0.5, vAux.z) * uCamo;
   vec3 yel = uYellow * mix(vec3(0.84, 0.82, 0.78), vec3(1.15, 1.15, 1.16), gA.r);
   yel = mix(yel, yel * vec3(1.05, 0.99, 0.88), gB.r * 0.6);
-  vec3 grn = uGreen * (0.80 + 0.44 * gB.r);
+  vec3 grn = uGreen * (0.80 + 0.30 * gB.r + 0.22 * vnoise(vRest * 3.4 + 17.0));
   // Overspray never fully covers: the yellow grins through at the margins.
   vec3 coat = mix(yel, mix(grn, yel, 0.16 + 0.12 * gC.g), green);
   coat *= 0.95 + 0.10 * gC.g;
+  coat *= 0.93 + 0.14 * vnoise(vRest * 1.15 + 71.0);           // no two plates weathered alike
+  // Long scrapes: branches, rubble, other tanks.
+  float scrape = smoothstep(0.86, 0.97, texture2D(uGrime, vec2(vUvM.x * 0.42 + vUvM.y * 0.05, vUvM.y * 6.5)).b) * smoothstep(0.55, 0.80, gA.b);
+  coat = mix(coat, coat * 0.70, scrape * 0.30 * gC.g);
   coat *= 1.0 + 0.10 * max(vUpN, 0.0);                       // sun-bleached on top
   vec3 col = mix(vBase * (0.80 + 0.40 * gB.r), vBase * coat, paint);
   #ifdef TIGER_DECAL
   {
     vec4 dc = texture2D(uDecal, vUvD);
     col = dc.rgb * (0.86 + 0.20 * gB.r);
-    diffuseColor.a = dc.a * (1.0 - smoothstep(0.80, 0.93, gB.b * 0.72 + gC.g * 0.30));
+    diffuseColor.a = dc.a * (1.0 - 0.9 * smoothstep(0.84, 0.95, texture2D(uGrime, vRest.zy * vec2(2.9, 9.0) + 0.21).b * 0.60 + texture2D(uGrime, vRest.zy * 7.3).b * 0.42));
     paint = 1.0;
   }
   #endif
-  tRough = mix(tRough, tRough + (gB.g - 0.5) * 0.24 - green * 0.04, 0.8);
+  tRough = mix(tRough, tRough + (gB.g - 0.5) * 0.20 + (gA.r - 0.5) * 0.26 * paint - green * 0.04, 0.9);
 
   // Rust on whatever was never painted.
   float bare = (1.0 - paint) * step(0.2, vSurf.y);
@@ -233,15 +238,28 @@ const FRAG_COLOR = /* glsl */`
   col = mix(col, col * 1.16 + vec3(0.030, 0.027, 0.021), rub * 0.62);
   tRough -= rub * 0.13;
   vec4 gD = texture2D(uGrime, vUvM * 13.7 + 0.63);
-  float bite = edge * (0.02 + 0.62 * traffic) * (1.0 - 0.45 * tCast) + (gD.b - 0.5) * 0.66 + (gC.b - 0.5) * 0.36 + (gB.b - 0.5) * 0.30;
+  float bite = edge * (0.0 + 0.55 * traffic * traffic + 0.06) * (1.0 - 0.45 * tCast) + (gD.b - 0.5) * 0.66 + (gC.b - 0.5) * 0.36 + (gB.b - 0.5) * 0.30;
   float chip = paint * smoothstep(0.50, 0.58, bite);
   float open = paint * smoothstep(0.955, 0.985, gD.b * 0.62 + gA.b * 0.40);
   chip = max(chip, open * 0.55);
   float core = paint * smoothstep(0.68, 0.76, bite);
-  col = mix(col, vec3(0.098, 0.050, 0.030), chip * 0.60);      // red-oxide primer
-  col = mix(col, vec3(0.066, 0.056, 0.046), core);             // and steel under that
+  col = mix(col, vec3(0.074, 0.052, 0.038), chip * 0.66);      // red-oxide primer
+  col = mix(col, vec3(0.074, 0.068, 0.060), core);             // and steel under that
   tMetal = mix(tMetal, 0.65, core * 0.8); tRough = mix(tRough, 0.50, core * 0.7);
   tChip = chip;
+
+  #if !defined(USE_INSTANCING) && !defined(TIGER_INSIDE) && !defined(TIGER_DECAL)
+  // Exhausts. Scale and rust in layers on the pipes, and black round the mouths.
+  if (paint < 0.5 && vSurf.x > 0.88 && vSurf.y > 0.05 && vSurf.y < 0.2) {
+    float s1 = gB.r * 0.6 + gC.g * 0.4;
+    col = mix(vec3(0.050, 0.026, 0.017), vec3(0.185, 0.072, 0.028), smoothstep(0.38, 0.70, s1));
+    col = mix(col, vec3(0.13, 0.115, 0.10), smoothstep(0.60, 0.82, gA.r * 0.5 + gC.b * 0.5) * 0.7);
+  }
+  vec3 fx = (vec3(abs(vRest.x), vRest.yz) - vec3(0.365, 2.02, -2.95)) * vec3(1.0, 0.72, 0.9);
+  float soot = (1.0 - smoothstep(0.10, 0.36, length(fx) + (gB.r - 0.5) * 0.14)) * step(vRest.z, -2.55);
+  soot = max(soot, smoothstep(4.62, 4.80, vRest.z) * 0.42 * smoothstep(0.30, 0.75, gB.r * 0.5 + gA.r * 0.5));
+  col = mix(col, vec3(0.018, 0.015, 0.012), soot * 0.86); tRough = mix(tRough, 0.95, soot);
+  #endif
 
   // ---- Weather ------------------------------------------------------------------
   float wall = smoothstep(0.35, 0.95, upright);
@@ -257,7 +275,7 @@ const FRAG_COLOR = /* glsl */`
   col *= 1.0 - greasy * 0.40; tRough -= greasy * 0.22;
 
   float settle = max(vUpN, 0.0) * 0.30 + pow(1.0 - vAux.y, 1.4) * 0.52 + grime * 0.92 + paleRun * 0.10;
-  settle *= mix(0.62, 1.0, step(0.05, paint + vSurf.y));        // rubber sheds it
+  settle *= mix(0.30, 1.0, step(0.05, paint + vSurf.y));        // rubber sheds it
   float lit = step(0.010, vBase.r + vBase.g + vBase.b);           // a hole gathers no dust
   settle *= lit;
   float dust = clamp(settle * (0.45 + 0.95 * gA.r) + (gC.g - 0.5) * 0.22 * settle, 0.0, 1.0) * uDirt;
@@ -269,7 +287,7 @@ const FRAG_COLOR = /* glsl */`
   tMetal *= 1.0 - dust * 0.92;
 
   // Splashes of mud thrown up off the track.
-  float splat = lit * smoothstep(0.40, 0.95, grime) * smoothstep(0.56, 0.84, gC.b * 0.45 + gB.r * 0.40 + gC.g * 0.20);
+  float splat = lit * mix(0.35, 1.0, step(0.05, paint + vSurf.y)) * smoothstep(0.40, 0.95, grime) * smoothstep(0.56, 0.84, gC.b * 0.45 + gB.r * 0.40 + gC.g * 0.20);
   col = mix(col, uMud * (0.85 + 0.35 * gC.g), splat * 0.62 * uDirt);
   tRough = mix(tRough, 0.98, splat); tMetal *= 1.0 - splat;
 
@@ -305,7 +323,7 @@ const col = (h) => new THREE.Color(h);
  * @param {THREE.Texture} [o.decal]
  * @param {number} [o.size]  detail texture size
  */
-export function tigerMaterial({ decal = null, size = 512, camo = 1 } = {}) {
+export function tigerMaterial({ decal = null, size = 512, camo = 1, inside = false } = {}) {
   const headless = typeof document === 'undefined';
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 1 });
   m.name = decal ? 'tiger-decal' : 'tiger-surface';
@@ -321,6 +339,7 @@ export function tigerMaterial({ decal = null, size = 512, camo = 1 } = {}) {
   };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.userData.uniforms);
+    if (inside) s.vertexShader = `#define TIGER_INSIDE\n${s.vertexShader}`;
     if (decal) { s.vertexShader = `#define TIGER_DECAL\n${s.vertexShader}`; s.fragmentShader = `#define TIGER_DECAL\n${s.fragmentShader}`; }
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_HEAD}`)
@@ -337,6 +356,16 @@ export function tigerMaterial({ decal = null, size = 512, camo = 1 } = {}) {
         reflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.0, 0.55, tAO));
         reflectedLight.directSpecular *= smoothstep(0.0, 0.45, tAO);`);
   };
-  m.customProgramCacheKey = () => (decal ? 'tiger-decal-3' : 'tiger-surface-3');
+  m.customProgramCacheKey = () => (decal ? 'tiger-decal-4' : inside ? 'tiger-inside-4' : 'tiger-surface-4');
+  return m;
+}
+
+/** The same surface indoors: ivory paint, a season's grime, no sky to reflect. */
+export function interiorMaterial() {
+  const m = tigerMaterial({ camo: 0, inside: true });
+  m.name = 'tiger-interior';
+  m.envMapIntensity = 0.07;
+  const u = m.userData.uniforms;
+  if (u) { u.uYellow.value = col(0xcfc6ab); u.uDirt.value = 0.55; u.uBump.value = 0.6; u.uDust.value = col(0x7d705c); u.uMud.value = col(0x4a3f31); }
   return m;
 }
