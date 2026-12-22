@@ -306,10 +306,6 @@ function roofFittings(m) {
     });
   }
 
-  // ---- Two transverse bars on the falling forward roof: rain guards over the sight ----------
-  for (const z of [0.62, 0.98]) {
-    m.at({ p: [0.33, roofY(z) + 0.002, z], rx: 9 * DEG }, () => m.box(0.62, 0.012, 0.022, { ch: 0.003 }));
-  }
   // Slotted plugs that close the crane-bolt holes.
   for (const [x, z] of [[0.36, 0.44], [-0.24, 0.44], [0.10, -0.62], [-0.18, -0.20], [-0.30, -0.98]]) {
     m.at(onto([x, roofY(z) - 0.004, z], [0, 1, z > ZB ? 0.16 : 0]), () => m.bolt(0.017, 0.004, 'slot'));
@@ -386,7 +382,7 @@ export function buildCupola(detail) {
       m.lathe([[r0, 0], [r0 - 0.004, 0.016], [r1 + 0.002, 0.026], [r1, ys - sh]], S, { ch: 0.004 });
       m.lathe([[r1, ys + sh], [r1, 0.158], [r1 - 0.012, 0.168], [r2 - 0.004, 0.172], [r2, 0.180], [r2, h - 0.026], [r2 + 0.007, h - 0.022], [r2 + 0.007, h - 0.004], [r2 - 0.004, h], [0.262, h], [0.262, h - 0.03]], S, { ch: 0.003 });
       // Between the slits the drum is solid; at the slits it is a hole 80 mm deep.
-      const half = 13.5 * DEG;
+      const half = 11 * DEG;
       const centres = Array.from({ length: 5 }, (_, i) => 90 * DEG + i * 72 * DEG);
       for (let i = 0; i < 5; i++) {
         const a0 = centres[i] + half, a1 = centres[i] + 72 * DEG - half;
@@ -399,8 +395,6 @@ export function buildCupola(detail) {
           m.flat(p(r1, t0, ys - sh), p(r1, t1, ys - sh), p(ri, t1, ys - sh - 0.004), p(ri, t0, ys - sh - 0.004));
           m.flat(p(r1, t1, ys + sh), p(r1, t0, ys + sh), p(ri, t0, ys + sh + 0.004), p(ri, t1, ys + sh + 0.004));
         }
-        // A shallow brow cast over each slit.
-        m.lathe([[r1 - 0.002, ys + sh + 0.006], [r1 + 0.012, ys + sh + 0.012], [r1 + 0.012, ys + sh + 0.026], [r1 - 0.002, ys + sh + 0.040]], m.segs(10, 4), { a0: c0 - 0.05, a1: c1 + 0.05, ch: 0.002 });
       }
     });
     m.boltCircle(r2x(), 10, 0.011, 0.008, 'slot', 0.31, h);
@@ -423,7 +417,8 @@ export function buildCupolaGlass() {
   m.at(onto([L.cupolaX, YR - 0.004, L.cupolaZ], [0, 1, 0], [0, 0, 1]), () => {
     for (let i = 0; i < 5; i++) {
       const a = 90 * DEG + i * 72 * DEG;
-      m.use(MAT.glass, () => m.lathe([[0.345, 0.080], [0.345, 0.116]], 6, { a0: a - 0.25, a1: a + 0.25, ch: 0 }));
+      m.use(MAT.void, () => m.lathe([[0.337, 0.066], [0.337, 0.130]], 6, { a0: a - 0.30, a1: a + 0.30, ch: 0 }));
+      m.use(MAT.soot, () => m.lathe([[0.350, 0.094], [0.350, 0.102]], 6, { a0: a - 0.19, a1: a + 0.19, ch: 0 }));
     }
   });
   return m;
@@ -613,66 +608,75 @@ function muzzleBrake(m, zM) {
   const S = m.segs(44, 12);
   const z = (d) => zM - d;                                             // distance back from the face
   if (m.detail === 2) {
-    m.lathe([[0.075, z(0.60)], [0.10, z(0.50)], [0.145, z(0.40)], [0.12, z(0.25)], [0.125, z(0.03)], [0.06, z(0)], [0, z(0)]], S, { ch: 0 });
+    m.lathe([[0.080, z(0.60)], [0.080, z(0.48)], [0.09, z(0.42)], [0.155, z(0.27)], [0.122, z(0.20)], [0.122, z(0.02)], [0.06, z(0)], [0, z(0)]], S, { ch: 0 });
     return;
   }
-  /** A drum with an oval port through each cheek. `rO(t)` is its outside. */
-  const drum = (za, zb, rO, ri, half) => {
-    const nT = m.detail === 0 ? 14 : 6, nA = m.segs(18, 8);
-    const at = (r, a, d) => [Math.cos(a) * r, Math.sin(a) * r, z(d)];
+  // Measured off the side and plan elevations, distances back from the face:
+  // front drum r .123 to .21, a sharp ring r .157 at .27, then a cone down to
+  // the collars at .425-.60. Behind the ring the cheeks are cut back flatter.
+  const PR = [[0.050, 0.122], [0.205, 0.122], [0.226, 0.140], [0.250, 0.156], [0.292, 0.156], [0.318, 0.146], [0.372, 0.114], [0.430, 0.090]];
+  const rO = (d) => {
+    let i = 0; while (i < PR.length - 2 && d > PR[i + 1][0]) i++;
+    const t = smooth(0, 1, (d - PR[i][0]) / (PR[i + 1][0] - PR[i][0]));
+    return PR[i][1] + (PR[i + 1][1] - PR[i][1]) * t;
+  };
+  const cheek = (d) => 0.170 - 0.048 * smooth(0.268, 0.296, d);
+  /** One chamber: top and bottom shells, with a clear window through both cheeks. */
+  const drum = (za, zb, half) => {
+    // Same facets as the rings either side, or hairlines open between them.
+    const nT = m.detail === 0 ? 20 : 8, nA = S / 2;
     const rows = [];
     for (let i = 0; i <= nT; i++) {
-      const t = i / nT, u = 2 * t - 1;
-      // A superellipse: rounder than a window, squarer than an egg.
-      const w = i === 0 || i === nT ? 0 : half * DEG * Math.pow(1 - Math.pow(Math.abs(u), 3.0), 1 / 2.4);
-      rows.push({ d: za + (zb - za) * t, r: rO(t), w, g: (rO(Math.min(1, t + 0.02)) - rO(Math.max(0, t - 0.02))) / (0.04 * (za - zb)) });
+      // Rows crowd toward the ends, where the window's corners turn.
+      const t = (1 - Math.cos(Math.PI * i / nT)) / 2, d = za + (zb - za) * t, r = rO(d), ri = Math.max(0.060, r - 0.030);
+      const u = 2 * t - 1, h = i === 0 || i === nT ? 0 : half(t) * Math.pow(1 - Math.pow(Math.abs(u), 4), 1 / 3);
+      rows.push({ d, r, ri, w: Math.asin(Math.min(0.94, h / r)), wi: Math.asin(Math.min(0.94, h / ri)), g: (rO(d + 0.003) - rO(d - 0.003)) / 0.006 });
     }
+    const out = (p, a) => [Math.sign(Math.cos(a)) * Math.min(Math.abs(Math.cos(a) * p.r), cheek(p.d)), Math.sin(a) * p.r, z(p.d)];
+    const inn = (p, a) => [Math.cos(a) * p.ri, Math.sin(a) * p.ri, z(p.d)];
     for (const c of [Math.PI / 2, -Math.PI / 2]) for (let i = 0; i < nT; i++) {
       const p = rows[i], q = rows[i + 1];
+      const A = (w, k) => c + (Math.PI / 2 - w) * (2 * k / nA - 1);
       for (let k = 0; k < nA; k++) {
-        const A = (row, kk) => c + (Math.PI / 2 - row.w) * (2 * kk / nA - 1);
-        const n = (row, kk) => V.norm([Math.cos(A(row, kk)), Math.sin(A(row, kk)), -row.g]);
-        const e = (kk) => (kk === 0 || kk === nA ? 0.7 : 0);
-        m.quad(at(p.r, A(p, k), p.d), at(p.r, A(p, k + 1), p.d), at(q.r, A(q, k + 1), q.d), at(q.r, A(q, k), q.d),
+        const n = (row, kk) => { const x = A(row.w, kk); return V.norm([Math.cos(x), Math.sin(x), row.g]); };
+        const e = (kk) => (kk === 0 || kk === nA ? 0.55 : 0);
+        m.quad(out(p, A(p.w, k)), out(p, A(p.w, k + 1)), out(q, A(q.w, k + 1)), out(q, A(q.w, k)),
           n(p, k), n(p, k + 1), n(q, k + 1), n(q, k), e(k), e(k + 1), e(k + 1), e(k));
-        const o = (row, kk) => [-Math.cos(A(row, kk)), -Math.sin(A(row, kk)), 0];
-        m.use(MAT.soot, () => m.quad(at(ri, A(p, k + 1), p.d), at(ri, A(p, k), p.d), at(ri, A(q, k), q.d), at(ri, A(q, k + 1), q.d), o(p, k + 1), o(p, k), o(q, k), o(q, k + 1)));
+        const o = (row, kk) => { const x = A(row.wi, kk); return [-Math.cos(x), -Math.sin(x), 0]; };
+        m.use(MAT.soot, () => m.quad(inn(p, A(p.wi, k + 1)), inn(p, A(p.wi, k)), inn(q, A(q.wi, k)), inn(q, A(q.wi, k + 1)), o(p, k + 1), o(p, k), o(q, k), o(q, k + 1)));
       }
-      for (const s of [-1, 1]) {
-        // The thickness of the metal, round the lip of the port.
-        const a0 = c + s * (Math.PI / 2 - p.w), a1 = c + s * (Math.PI / 2 - q.w);
-        const v = [at(ri, a0, p.d), at(p.r, a0, p.d), at(q.r, a1, q.d), at(ri, a1, q.d)];
-        const nn = V.norm(V.cross(V.sub(v[1], v[0]), V.sub(v[2], v[1]))), into = [-Math.sin(c) * 0, 0, 0];
-        void into;
-        const want = [Math.cos(c + s * Math.PI / 2), Math.sin(c + s * Math.PI / 2), 0];
-        const lip = V.norm(V.sub([Math.cos((a0 + a1) / 2 + s) - Math.cos((a0 + a1) / 2), Math.sin((a0 + a1) / 2 + s) - Math.sin((a0 + a1) / 2), 0], V.mul(want, -0.2)));
-        const f = V.dot(nn, lip) >= 0 ? nn : V.mul(nn, -1);
-        if (V.dot(nn, f) > 0) m.quad(v[0], v[1], v[2], v[3], f, f, f, f, 0.2, 0.9, 0.9, 0.2);
-        else m.quad(v[3], v[2], v[1], v[0], f, f, f, f, 0.2, 0.9, 0.9, 0.2);
+      for (const kk of [0, nA]) {
+        // The thickness of the casting, round the edge of the window. It faces
+        // the middle of the window, whichever edge this is.
+        const v = [inn(p, A(p.wi, kk)), out(p, A(p.w, kk)), out(q, A(q.w, kk)), inn(q, A(q.wi, kk))];
+        const mid = [v[0][0], 0, z((za + zb) / 2)], cen = V.mul(V.add(V.add(v[0], v[1]), V.add(v[2], v[3])), 0.25);
+        let f = V.cross(V.sub(v[1], v[0]), V.sub(v[3], v[0]));
+        if (Math.hypot(...f) < 1e-9) f = V.cross(V.sub(v[2], v[1]), V.sub(v[3], v[2]));
+        f = V.norm(f);
+        if (V.dot(f, V.sub(mid, cen)) >= 0) m.quad(v[0], v[1], v[2], v[3], f, f, f, f, 0.1, 0.7, 0.7, 0.1);
+        else { f = V.mul(f, -1); m.quad(v[3], v[2], v[1], v[0], f, f, f, f, 0.1, 0.7, 0.7, 0.1); }
       }
     }
   };
+  m.use(MAT.paint, () => m.lathe([[0.0722, z(0.775)], [0.0722, z(0.596)]], S, { ch: 0 }));
   m.use(MAT.paintCast, () => {
-    // Threaded neck with its locking ring, and the cone up to the first chamber.
-    m.lathe([[0.072, z(0.760)], [0.087, z(0.750)], [0.087, z(0.690)], [0.080, z(0.684)], [0.079, z(0.640)], [0.093, z(0.632)], [0.095, z(0.575)], [0.108, z(0.530)], [0.128, z(0.488)], [0.142, z(0.456)], [0.149, z(0.424)]], S, { ch: 0.004 });
-    // First chamber: a round-shouldered drum, the fattest thing on the gun.
-    drum(0.424, 0.236, (t) => 0.149 + 0.004 * Math.sin(t * Math.PI) - 0.010 * smooth(0.6, 1, t), 0.092, 57);
-    m.lathe([[0.139, z(0.236)], [0.131, z(0.219)], [0.117, z(0.206)], [0.056, z(0.204)]], S, { ch: 0.002 });
-    m.lathe([[0.056, z(0.204)], [0.112, z(0.2035)], [0.119, z(0.199)]], S, { ch: 0 });
-    // Second chamber, slimmer, running into the front baffle: a plain fat ring.
-    drum(0.199, 0.084, (t) => 0.119 + 0.010 * smooth(0.3, 1, t), 0.082, 50);
-    m.lathe([[0.129, z(0.084)], [0.136, z(0.070)], [0.1385, z(0.050)], [0.135, z(0.026)], [0.122, z(0.007)], [0.102, z(0.0005)], [0.066, z(0)], [0.054, z(0.004)], [0.0475, z(0.016)], [0.047, z(0.060)]], S, { ch: 0.003 });
+    // Two locking collars, then the neck.
+    m.lathe([[0.070, z(0.604)], [0.083, z(0.600)], [0.083, z(0.558)], [0.077, z(0.553)], [0.077, z(0.540)], [0.083, z(0.535)], [0.083, z(0.492)], [0.078, z(0.486)], [0.079, z(0.470)], [0.090, z(0.430)]], S, { ch: 0.003 });
+    drum(0.430, 0.262, (t) => 0.046 + 0.028 * smooth(0, 0.55, t));     // rear chamber: its window narrows aft
+    // The solid ring between the chambers.
+    const ring = [];
+    for (const d of [0.262, 0.250, 0.238, 0.226, 0.2155]) ring.push([rO(d), z(d)]);
+    m.lathe(ring, S, { ch: 0 });
+    drum(0.2155, 0.050, () => 0.071);
+    m.lathe([[0.122, z(0.050)], [0.1225, z(0.020)], [0.117, z(0.006)], [0.108, z(0.0005)], [0.066, z(0)], [0.060, z(0.003)], [0.0555, z(0.012)], [0.0555, z(0.051)]], S, { ch: 0.002 });
   });
-  // Inside: sooted chamber walls, and the bore.
+  // The faces the gas turns against. Between them there is nothing but air.
   m.use(MAT.soot, () => {
-    m.lathe([[0.146, z(0.425)], [0.050, z(0.423)]], S, { ch: 0 });
-    m.lathe([[0.050, z(0.238)], [0.135, z(0.237)]], S, { ch: 0 });
-    m.lathe([[0.050, z(0.0855)], [0.127, z(0.0850)]], S, { ch: 0 });
-    m.lathe([[0.0465, z(0.012)], [0.0455, z(0.40)], [0, z(0.40)]].reverse(), m.segs(24), { ch: 0 });
-  });
-  m.use(MAT.gunSteel, () => {
-    m.lathe([[0.056, z(0.240)], [0.0475, z(0.232)], [0.0475, z(0.210)], [0.056, z(0.202)]], S, { ch: 0.002 });
-    m.lathe([[0.056, z(0.087)], [0.047, z(0.060)]], S, { ch: 0 });
+    m.lathe([[rO(0.429) - 0.004, z(0.4295)], [0.0465, z(0.4290)], [0.0455, z(0.62)], [0, z(0.62)]], m.segs(32), { ch: 0 });
+    m.lathe([[0.050, z(0.2630)], [0.150, z(0.2625)]], S, { ch: 0 });
+    m.lathe([[0.118, z(0.2150)], [0.050, z(0.2145)]], S, { ch: 0 });
+    m.lathe([[0.0555, z(0.0510)], [0.118, z(0.0505)]], S, { ch: 0 });
+    m.lathe([[0.050, z(0.2145)], [0.0475, z(0.222)], [0.0475, z(0.256)], [0.050, z(0.2630)]].reverse(), m.segs(28), { ch: 0 });
   });
 }
 void DEG;

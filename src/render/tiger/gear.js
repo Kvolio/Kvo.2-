@@ -62,7 +62,10 @@ export function buildRoadWheel(detail) {
   m.boltCircle(0.103, 6, 0.0125, 0.012, 'hex', 0.26, -0.0132);
   if (detail === 0) m.use(MAT.iron, () => { m.boltCircle(0.044, 6, 0.006, 0.005, 'hex', 0, -0.0098); });
   // Back of the hub.
-  m.lathe([[0, -0.044], [0.070, -0.044], [0.078, -0.036]], m.segs(20, 8));
+  // On half the outermost wheels this is the side the world sees: the same
+  // ringed hub, standing proud instead of sunk.
+  m.lathe([[0, -0.052], [0.030, -0.052], [0.034, -0.060], [0.052, -0.060], [0.057, -0.070], [0.074, -0.070], [0.080, -0.060], [0.086, -0.050], [0.118, -0.049], [0.121, -0.038]], m.segs(36, 8), { ch: 0.002 });
+  if (detail < 2) m.at({ ry: Math.PI }, () => { m.boltCircle(0.103, 6, 0.0125, 0.012, 'hex', 0.26, 0.049); if (detail === 0) m.use(MAT.iron, () => m.boltCircle(0.043, 6, 0.006, 0.005, 'hex', 0, 0.0595)); });
   return m;
 }
 
@@ -122,7 +125,7 @@ export function buildSprocket(detail) {
   m.use(MAT.paintCast, () => {
     m.at({ p: [0, 0, X - 0.030] }, () => {
       m.lathe([[0.178, -0.01], [0.176, 0.020], [0.150, 0.030], [0.138, 0.034], [0.132, 0.058], [0.112, 0.070], [0.066, 0.074], [0.060, 0.092], [0.036, 0.100], [0, 0.102]], m.segs(48, 14), { ch: 0.004 });
-      m.boltCircle(0.121, 10, 0.0135, 0.012, 'hex', 0.1, 0.0635);
+      m.boltCircle(0.119, 6, 0.0185, 0.017, 'hex', 0.1, 0.0635);
       if (detail === 0) m.boltCircle(0.162, 10, 0.011, 0.009, 'hex', 0.31, 0.0265);
       m.boltCircle(0.047, 4, 0.007, 0.006, 'hex', 0.5, 0.0955);
     });

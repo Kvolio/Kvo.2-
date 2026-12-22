@@ -243,7 +243,7 @@ function buildCommanderStation(lod) {
   // The same openings the exterior is cut with, so what he sees is what is there.
   const R = 0.335, cupZ = cz, slitY = L.cupolaSlitY, slitH = 0.026;
   const y0 = L.turretRoofY, y1 = L.cupolaDrumY;
-  const spacing = 72 * DEG, slitSpan = 27 * DEG;
+  const spacing = 72 * DEG, slitSpan = 22 * DEG;
   const drum = new THREE.Group();
   drum.name = 'cupola_drum';
   const steel = M.interior().clone();

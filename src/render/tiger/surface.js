@@ -113,14 +113,15 @@ export function surfaceTextures(size = 512) {
 //  Shader
 // ---------------------------------------------------------------------------
 const VERT_HEAD = /* glsl */`
-attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aAux;
+attribute vec4 aColor; attribute vec4 aSurf; attribute vec4 aAux; attribute vec3 aRest;
+varying vec3 vRest;
 varying vec4 vSurf; varying vec4 vAux; varying vec3 vBase; varying vec2 vUvM; varying float vUpN; varying float vGear;
 #ifdef TIGER_DECAL
 attribute vec2 uv1; varying vec2 vUvD;
 #endif
 `;
 const VERT_BODY = /* glsl */`
-vSurf = aSurf; vAux = aAux; vBase = aColor.rgb * aColor.rgb; vUvM = uv;
+vRest = position + aRest; vSurf = aSurf; vAux = aAux; vBase = aColor.rgb * aColor.rgb; vUvM = uv;
 #ifdef TIGER_DECAL
 vUvD = uv1;
 #endif
@@ -151,7 +152,14 @@ varying vec4 vSurf; varying vec4 vAux; varying vec3 vBase; varying vec2 vUvM; va
 #ifdef TIGER_DECAL
 uniform sampler2D uDecal; varying vec2 vUvD;
 #endif
+varying vec3 vRest;
 float tRough, tMetal, tAO, tCast, tChip;
+float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h13(i), h13(i + vec3(1, 0, 0)), f.x), mix(h13(i + vec3(0, 1, 0)), h13(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(h13(i + vec3(0, 0, 1)), h13(i + vec3(1, 0, 1)), f.x), mix(h13(i + vec3(0, 1, 1)), h13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 `;
 const FRAG_COLOR = /* glsl */`
 {
@@ -166,8 +174,17 @@ const FRAG_COLOR = /* glsl */`
   float upright = 1.0 - abs(vUpN);
 
   // ---- Paint ----------------------------------------------------------------
-  float spray = vAux.z + (gA.r - 0.5) * 0.30 + (gB.r - 0.5) * 0.14 + (gC.g - 0.5) * 0.10;
-  float green = smoothstep(0.42, 0.60, spray) * uCamo;
+  // A man with a spray gun walking round the tank: loose diagonal clouds, soft
+  // at the edges, that take no notice of where one plate stops and another starts.
+  float spray = 0.0;
+  if (vAux.z > 0.5) {
+    vec3 q = vRest + 40.0;
+    float w = vnoise(q * 0.9) - 0.5;
+    float a = vnoise(vec3(q.x * 0.80 + w * 1.6, q.y * 1.05 - q.z * 0.45, q.z * 1.25 + q.y * 0.35 + w * 1.4));
+    spray = 0.47 + (a - 0.5) * 1.65 + (vnoise(q * 3.1) - 0.5) * 0.34;
+  }
+  spray += (gA.r - 0.5) * 0.26 + (gB.r - 0.5) * 0.18 + (gC.g - 0.5) * 0.16;
+  float green = smoothstep(0.40, 0.72, spray) * step(0.5, vAux.z) * uCamo;
   vec3 yel = uYellow * mix(vec3(0.84, 0.82, 0.78), vec3(1.15, 1.15, 1.16), gA.r);
   yel = mix(yel, yel * vec3(1.05, 0.99, 0.88), gB.r * 0.6);
   vec3 grn = uGreen * (0.80 + 0.44 * gB.r);
@@ -200,12 +217,12 @@ const FRAG_COLOR = /* glsl */`
   float rub = paint * edge * smoothstep(0.22, 0.62, gB.r * 0.55 + gC.g * 0.35 + traffic * 0.25);
   col = mix(col, col * 1.16 + vec3(0.030, 0.027, 0.021), rub * 0.62);
   tRough -= rub * 0.13;
-  float bite = edge * (0.16 + 0.60 * traffic) + (gC.b - 0.5) * 0.60 + (gB.b - 0.5) * 0.52;
+  float bite = edge * (0.06 + 0.70 * traffic) + (gC.b - 0.5) * 0.60 + (gB.b - 0.5) * 0.52;
   float chip = paint * smoothstep(0.50, 0.57, bite);
   float open = paint * smoothstep(0.945, 0.975, gC.b * 0.62 + gA.b * 0.40);
   chip = max(chip, open * 0.55);
   float core = paint * smoothstep(0.68, 0.76, bite);
-  col = mix(col, vec3(0.122, 0.066, 0.044), chip * 0.72);      // red-oxide primer
+  col = mix(col, vec3(0.135, 0.062, 0.032), chip * 0.62);      // red-oxide primer
   col = mix(col, vec3(0.085, 0.078, 0.072), core);             // and steel under that
   tMetal = mix(tMetal, 0.65, core * 0.8); tRough = mix(tRough, 0.50, core * 0.7);
   tChip = chip;
@@ -247,7 +264,7 @@ const FRAG_NORMAL = /* glsl */`
   vec4 t1 = texture2D(uNormals, vUvM * 1.05);
   vec4 t2 = texture2D(uNormals, vUvM * 2.70 + 0.23);
   vec2 rolled = (t1.rg - 0.5) * 0.36 + (t2.rg - 0.5) * 0.20;
-  vec2 sand = (t1.ba - 0.5) * 0.42 + (t2.ba - 0.5) * 0.46;
+  vec2 sand = (t1.ba - 0.5) * 0.27 + (t2.ba - 0.5) * 0.31;
   vec2 d = mix(rolled, sand, tCast) * uBump;
   // Paint has a thickness: chips have a lip.
   float e = tChip; d += vec2(dFdx(e), dFdy(e)) * 0.0;
@@ -300,6 +317,6 @@ export function tigerMaterial({ decal = null, size = 512, camo = 1 } = {}) {
         reflectedLight.directDiffuse *= mix(0.72, 1.0, smoothstep(0.0, 0.55, tAO));
         reflectedLight.directSpecular *= smoothstep(0.0, 0.45, tAO);`);
   };
-  m.customProgramCacheKey = () => (decal ? 'tiger-decal-1' : 'tiger-surface-1');
+  m.customProgramCacheKey = () => (decal ? 'tiger-decal-2' : 'tiger-surface-2');
   return m;
 }

@@ -31,18 +31,10 @@ import { numberTexture, crossTexture } from './decals.js';
 // ---------------------------------------------------------------------------
 
 /**
- * Olive over yellow, from a compressor and a spray gun: broad soft-edged drifts
- * climbing the vehicle at a slant, crossing plate joints without noticing them.
- * 0.5 is the edge of a drift.
+ * Sprayed or not. The pattern itself is worked out per pixel in surface.js: held
+ * on vertices it stretched across the big plates in straight-edged stripes.
  */
-function camo([x, y, z]) {
-  const s = Math.sign(x) || 1;
-  const wx = noise3(x * 0.8 + 11, y * 0.8, z * 0.8) - 0.5, wz = noise3(x * 0.8, y * 0.8 + 7, z * 0.8 + 3) - 0.5;
-  const a = noise3(x * 0.75 + s * 5.0 + wx * 1.5, y * 0.95 - z * 0.42, z * 1.12 + y * 0.35 + wz * 1.7);
-  const b = noise3(x * 2.3, y * 2.3 + 20, z * 2.3);
-  return clamp01(0.5 + (a - 0.515) * 2.7 + (b - 0.5) * 0.46);
-}
-const gunCamo = ([x, y, z]) => camo([x * 0.4, y, z * 1.25 + 0.6]);
+const camo = () => 1;
 
 /** How much of the road is on it: heavy below the mudguards, thin above. */
 function grime([x, y, z], n) {
@@ -100,8 +92,8 @@ export function authorTiger(detail) {
   put('cupolaLid', cl.m, { pivot: cl.pivot, group: 'turret' });
   parts.cupolaLid.hinge = cl.yaw;
   put('loaderLid', ll.m, { pivot: ll.pivot, group: 'turret' });
-  put('mantlet', buildMantlet(detail), { pivot: TRUNNION, group: 'gun', camo: gunCamo });
-  put('barrel', buildBarrel(detail), { pivot: TRUNNION, group: 'gun', camo: gunCamo });
+  put('mantlet', buildMantlet(detail), { pivot: TRUNNION, group: 'gun' });
+  put('barrel', buildBarrel(detail), { pivot: TRUNNION, group: 'gun' });
 
   put('wheel', buildRoadWheel(detail), { group: 'wheel', count: 48, camo: plain, grime: gearGrime });
   put('sprocket', buildSprocket(detail), { group: 'sprocket', count: 2, camo: plain, grime: gearGrime });
@@ -203,6 +195,14 @@ export function loadTigerBake(url = new URL('../../../assets/tiger-ao.bin', impo
 function geometry(lod) {
   if (!cache[lod]) {
     cache[lod] = authorTiger(lod);
+    // Parts that move are stored about their pivot; the paint needs to know
+    // where they were when the crew sprayed the whole tank.
+    for (const p of Object.values(cache[lod])) {
+      if (p.count > 1 || !p.pivot.some(Boolean)) continue;
+      const n = p.geometry.attributes.position.count, R = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) R.set(p.pivot, k * 3);
+      p.geometry.setAttribute('aRest', new THREE.BufferAttribute(R, 3));
+    }
     analyticAO(cache[lod]);
     const b = loadTigerBake();
     if (b.data) applyAO(cache[lod], b.data.bytes, b.data.index, lod);
@@ -242,7 +242,7 @@ function decalMesh(tex, at, nu, nv, pivot) {
 function turretNumber(text, s) {
   const t = numberTexture(text);
   if (!t) return null;
-  const h = 0.345, w = h * t.aspect, cy = 2.235, mid = s * 97 * DEG;
+  const h = 0.385, w = h * t.aspect, cy = 2.230, mid = s * 97 * DEG;
   return decalMesh(t.texture, (u, v) => {
     // Seen from outside, rightward runs toward the tail on the left side.
     const a = mid + (u - 0.5) * (w / L.turretRadius);
