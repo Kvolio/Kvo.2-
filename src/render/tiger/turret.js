@@ -236,7 +236,7 @@ function wallFittings(m) {
 
 /** Nebelkerzenwurfgerät 39: three 90 mm cups fanned on a bracket. */
 function smokeDischargers(m, s) {
-  const w = onWall(s * 51.5 * DEG, 2.43);
+  const w = onWall(s * 52.5 * DEG, 2.385);        // just ahead of the vision slit, as on 231
   const out = w.n, fwd = V.norm(V.cross(s > 0 ? out : V.mul(out, -1), [0, 1, 0]));
   const F = fwd[2] > 0 ? fwd : V.mul(fwd, -1);
   // Bracket plate and its arm.
@@ -246,9 +246,9 @@ function smokeDischargers(m, s) {
     m.at({ p: [0, -0.015, 0.045] }, () => m.box(0.030, 0.180, 0.072));
   });
   const base = V.add(w.p, V.mul(out, 0.092));
-  [[58, 0.072], [34, -0.010], [12, -0.088]].forEach(([el, dy], i) => {
+  [[52, 0.066], [32, -0.012], [12, -0.088]].forEach(([el, dy], i) => {
     const e = el * DEG;
-    const flat = V.norm(V.add(V.mul(out, 0.94), V.mul(F, 0.34)));
+    const flat = V.norm(V.add(V.mul(out, 1), V.mul(F, -0.10)));
     const d = V.norm(V.add(V.mul(flat, Math.cos(e)), [0, Math.sin(e), 0]));
     const p = V.add(base, [0, dy, 0]);
     m.at(onto(p, d, F), () => {
@@ -395,6 +395,11 @@ export function buildCupola(detail) {
           m.flat(p(r1, t0, ys - sh), p(r1, t1, ys - sh), p(ri, t1, ys - sh - 0.004), p(ri, t0, ys - sh - 0.004));
           m.flat(p(r1, t1, ys + sh), p(r1, t0, ys + sh), p(ri, t0, ys + sh + 0.004), p(ri, t1, ys + sh + 0.004));
         }
+        for (const [c, s] of [[c0, 1], [c1, -1]]) {
+          const e = (r, z) => [Math.cos(c) * r, Math.sin(c) * r, z];
+          const w = [e(r1, ys - sh), e(ri, ys - sh - 0.004), e(ri, ys + sh + 0.004), e(r1, ys + sh)];
+          m.flat(...(s > 0 ? w : w.reverse()));
+        }
       }
     });
     m.boltCircle(r2x(), 10, 0.011, 0.008, 'slot', 0.31, h);
@@ -417,8 +422,8 @@ export function buildCupolaGlass() {
   m.at(onto([L.cupolaX, YR - 0.004, L.cupolaZ], [0, 1, 0], [0, 0, 1]), () => {
     for (let i = 0; i < 5; i++) {
       const a = 90 * DEG + i * 72 * DEG;
-      m.use(MAT.void, () => m.lathe([[0.337, 0.066], [0.337, 0.130]], 6, { a0: a - 0.30, a1: a + 0.30, ch: 0 }));
-      m.use(MAT.soot, () => m.lathe([[0.350, 0.094], [0.350, 0.102]], 6, { a0: a - 0.19, a1: a + 0.19, ch: 0 }));
+      m.use(MAT.void, () => m.lathe([[0.372, 0.078], [0.372, 0.118]], 6, { a0: a - 0.30, a1: a + 0.30, ch: 0 }));
+      m.use(MAT.soot, () => m.lathe([[0.380, 0.094], [0.380, 0.102]], 6, { a0: a - 0.19, a1: a + 0.19, ch: 0 }));
     }
   });
   return m;
@@ -629,7 +634,8 @@ function muzzleBrake(m, zM) {
     for (let i = 0; i <= nT; i++) {
       // Rows crowd toward the ends, where the window's corners turn.
       const t = (1 - Math.cos(Math.PI * i / nT)) / 2, d = za + (zb - za) * t, r = rO(d), ri = Math.max(0.060, r - 0.030);
-      const u = 2 * t - 1, h = i === 0 || i === nT ? 0 : half(t) * Math.pow(1 - Math.pow(Math.abs(u), 4), 1 / 3);
+      // It ends flat, against the baffle, not in a point.
+      const u = (2 * t - 1) * 0.985, h = half(t) * Math.pow(1 - Math.pow(Math.abs(u), 4), 1 / 3);
       rows.push({ d, r, ri, w: Math.asin(Math.min(0.94, h / r)), wi: Math.asin(Math.min(0.94, h / ri)), g: (rO(d + 0.003) - rO(d - 0.003)) / 0.006 });
     }
     const out = (p, a) => [Math.sign(Math.cos(a)) * Math.min(Math.abs(Math.cos(a) * p.r), cheek(p.d)), Math.sin(a) * p.r, z(p.d)];
@@ -672,11 +678,11 @@ function muzzleBrake(m, zM) {
   });
   // The faces the gas turns against. Between them there is nothing but air.
   m.use(MAT.soot, () => {
-    m.lathe([[rO(0.429) - 0.004, z(0.4295)], [0.0465, z(0.4290)], [0.0455, z(0.62)], [0, z(0.62)]], m.segs(32), { ch: 0 });
-    m.lathe([[0.050, z(0.2630)], [0.150, z(0.2625)]], S, { ch: 0 });
-    m.lathe([[0.118, z(0.2150)], [0.050, z(0.2145)]], S, { ch: 0 });
-    m.lathe([[0.0555, z(0.0510)], [0.118, z(0.0505)]], S, { ch: 0 });
-    m.lathe([[0.050, z(0.2145)], [0.0475, z(0.222)], [0.0475, z(0.256)], [0.050, z(0.2630)]].reverse(), m.segs(28), { ch: 0 });
+    m.lathe([[rO(0.430), z(0.430)], [0.0465, z(0.430)], [0.0455, z(0.62)], [0, z(0.62)]], m.segs(32), { ch: 0 });
+    m.lathe([[0.050, z(0.262)], [rO(0.262), z(0.262)]], S, { ch: 0 });
+    m.lathe([[rO(0.2155), z(0.2155)], [0.050, z(0.2155)]], S, { ch: 0 });
+    m.lathe([[0.0555, z(0.050)], [rO(0.050), z(0.050)]], S, { ch: 0 });
+    m.lathe([[0.050, z(0.2155)], [0.0475, z(0.222)], [0.0475, z(0.256)], [0.050, z(0.262)]].reverse(), m.segs(28), { ch: 0 });
   });
 }
 void DEG;

@@ -246,3 +246,30 @@ Outstanding and unstarted: the material split (9), surface storytelling and wear
 turret stowage (12, 13), hull hatches as geometry (14), fittings that intersect
 rather than join (16), edge bevels and weld beads (17), and legibility at
 100 m (18).
+
+## The rebuilt Tiger
+
+The model above was thrown away and built again from scratch (`src/render/tiger/`).
+Its rounds are counted separately. Pass is 95 with no critical historical error.
+
+### Rebuild, critic 1 — historical accuracy and proportion: 77/100, FAIL
+
+Accuracy 28/35, geometry 19/25, detail 16/20, materials 7/10, mechanical 3/5,
+presentation 4/5. One critical error. The critic had the whole reference pack.
+
+| # | Finding | What was done |
+|---|---|---|
+| C1 | Muzzle brake solid inside, and .77 m long against .605 m on the drawing | rebuilt from the side and plan elevations: .604 m, two open chambers, sharp ring at the middle baffle |
+| M1 | Daylight under the rear plate | plate carried down past the belly |
+| M2 | Jack and wood block on the wrong sides, jack too small | swapped to match the rear elevation; jack .91 m |
+| M3 | Exhaust shields too long and faceted | raised, ends higher, twice the facets |
+| M4 | Rear mudguards narrow and floating | inner side closed, brackets to the hull; **width not changed**, see below |
+| M5 | Left tow cable broken before its rear eye | joined |
+| M6 | S-mine launcher through the cleaning rods | moved behind them |
+| M7 | See-through cupola slits with hoods | hoods removed, slits narrowed, dark behind |
+| M8 | Straight vertical edges in the camouflage | pattern moved off the vertices and into the shader |
+| M9 | Inner road wheels without the ringed hub | added |
+| minor | Deck caps mirrored, grille sizes, roof strips, number size, sprocket bolts, track-cable ends, shovel, cast texture | done |
+
+The finding on rear-mudguard width is only partly answered and is left open for
+the next critic to measure again.
